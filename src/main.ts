@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { PreHeistScene } from './scenes/PreHeistScene';
+import { SummaryScene } from './scenes/SummaryScene';
+import { TitleScene } from './scenes/TitleScene';
 
 export const GAME_WIDTH = 640;
 export const GAME_HEIGHT = 360;
@@ -25,7 +28,7 @@ const game = new Phaser.Game({
     autoCenter: Phaser.Scale.NO_CENTER,
     zoom: integerZoom(window.innerWidth, window.innerHeight),
   },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, TitleScene, PreHeistScene, GameScene, SummaryScene],
 });
 
 window.addEventListener('resize', () => {

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { loadContentPack } from '../content';
+import { pickBark } from '../city';
 import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo, sightTiles, toolTargets } from '../core';
-import { DIRS, type Action, type ContentPack, type Dir, type GameEvent, type GameState, type Vec2 } from '../core/types';
+import { DIRS, type Action, type ContentPack, type Dir, type GameEvent, type GameState, type Rng, type SaveFile, type Vec2 } from '../core/types';
 import {
   drawAlarmFrame,
   drawCone,
@@ -17,7 +18,10 @@ import { centeredOrigin, drawGrid, drawTileHighlight, tileAtPixel, tileCenter } 
 import { EndPanel } from '../ui/EndPanel';
 import { Hud } from '../ui/Hud';
 import { t } from '../ui/text';
-import { LOADOUT_SLOTS, TOOL_COLOR, ToolBar } from '../ui/ToolBar';
+import { TOOL_COLOR, ToolBar } from '../ui/ToolBar';
+import { barkRng, concludeHeist, type PreparedHeist } from './campaign';
+import { devHook } from './devHook';
+import { defaultLoadout, urlSeed } from './loadout';
 
 const STEP_MS = 90;
 /** Pause after a catch so the flash reads before the push-back. */
@@ -30,21 +34,13 @@ const FLOAT_MS = 800;
 const KEY_DIRS: Record<string, Dir> = { KeyW: 'N', KeyD: 'E', KeyS: 'S', KeyA: 'W' };
 const KEY_SLOTS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2 };
 
-/** `?seed=123` pins the first heist (handy for bug reports); otherwise any seed will do. */
-function initialSeed(): number {
-  const fromUrl = Number(new URLSearchParams(window.location.search).get('seed'));
-  return Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : Date.now() % 100_000;
-}
+const BARK_MS = 1800;
+/** These always speak; anything else waits until the previous bubble is gone. */
+const URGENT_BARKS = new Set(['caught', 'lowHeart', 'lost', 'escaped']);
 
-/**
- * Placeholder until the loadout screen exists: `?loadout=hayBale,mudBucket,rake` if every id is a
- * known tool, else the Tier 0 tools in pack order, repeated to fill 3 slots.
- */
-function defaultLoadout(pack: ContentPack): string[] {
-  const fromUrl = new URLSearchParams(window.location.search).get('loadout')?.split(',') ?? [];
-  if (fromUrl.length === LOADOUT_SLOTS && fromUrl.every((id) => pack.tools.some((t) => t.id === id))) return fromUrl;
-  const ids = pack.tools.filter((t) => t.tier === 0).map((t) => t.id);
-  return Array.from({ length: LOADOUT_SLOTS }, (_, i) => ids[i % ids.length]!);
+/** Campaign heists come with the save and the city's preparations; without them it is a quick heist. */
+export interface GameData {
+  campaign?: { save: SaveFile; prepared: PreparedHeist };
 }
 
 const samePos = (a: Vec2 | null, b: Vec2 | null): boolean => !!a && !!b && a.x === b.x && a.y === b.y;
@@ -77,12 +73,25 @@ export class GameScene extends Phaser.Scene {
   private readonly floaters = new Set<Phaser.GameObjects.Text>();
   /** Bumped on restart so callbacks from an abandoned playback do nothing. */
   private playback = 0;
+  private campaign: GameData['campaign'];
+  private barks!: Rng;
+  private bubble: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('Game');
   }
 
+  init(data: GameData): void {
+    this.campaign = data.campaign;
+  }
+
   create(): void {
+    // the scene object is reused between heists: drop references to last run's (destroyed) objects
+    this.display.clear();
+    this.glyphs.clear();
+    this.floaters.clear();
+    this.bubble = null;
+    this.hoverTile = null;
     this.pack = loadContentPack();
     this.gridGfx = this.add.graphics();
     this.effectsGfx = this.add.graphics();
@@ -101,12 +110,16 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onClick(p));
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => this.onKey(ev));
 
-    if (import.meta.env.DEV) {
-      // Dev-only read access for manual debugging and browser checks.
-      (window as Window & { __btb?: unknown }).__btb = { state: () => this.state };
+    const hook = devHook();
+    hook.scene = () => 'Game';
+    hook.state = () => this.state;
+    hook.cms = () => [...(this.campaign?.prepared.countermeasures ?? [])];
+    if (this.campaign) {
+      const { save } = this.campaign;
+      hook.save = () => save;
     }
 
-    this.startHeist(initialSeed());
+    this.startHeist(this.campaign?.prepared.seed ?? urlSeed() ?? Date.now() % 100_000);
   }
 
   override update(): void {
@@ -117,21 +130,22 @@ export class GameScene extends Phaser.Scene {
     this.tweens.killAll();
     for (const f of this.floaters) f.destroy();
     this.floaters.clear();
+    this.bubble = null;
     this.playback++;
     this.animating = false;
     this.selectedSlot = null;
     this.endPanel.hide();
-    this.state = engine.newHeist(this.pack, {
-      seed,
-      districtId: 'branch',
-      loadout: defaultLoadout(this.pack),
-      countermeasures: [],
-    });
+    this.state = engine.newHeist(
+      this.pack,
+      this.campaign?.prepared.options ?? { seed, districtId: 'branch', loadout: defaultLoadout(this.pack), countermeasures: [] },
+    );
+    this.barks = barkRng(seed);
     this.origin = centeredOrigin(this.state.grid, this.scale.width, this.scale.height);
     this.gridGfx.clear();
     drawGrid(this.gridGfx, this.state.grid, this.origin);
     this.display.clear();
     this.finishAnimation();
+    this.bark(['heistStart']);
   }
 
   private get isOver(): boolean {
@@ -141,11 +155,18 @@ export class GameScene extends Phaser.Scene {
   // ─── Input ────────────────────────────────────────────────────────────────
 
   private onKey(ev: KeyboardEvent): void {
-    if (ev.code === 'KeyR') {
+    // quick heists restart with R; campaign heists can't be re-rolled
+    if (ev.code === 'KeyR' && !this.campaign) {
       this.startHeist(this.state.seed + 1);
       return;
     }
-    if (this.isOver) return;
+    if (this.isOver) {
+      if (this.campaign && !this.animating && (ev.code === 'Space' || ev.code === 'Enter')) {
+        ev.preventDefault();
+        this.toSummary();
+      }
+      return;
+    }
     if (ev.code === 'Space') {
       ev.preventDefault();
       this.act({ kind: 'endTurn' });
@@ -271,7 +292,57 @@ export class GameScene extends Phaser.Scene {
       this.hud.toast(t(this.pack, 'ui.toastAlarm'));
     }
     this.animate(events);
+    this.bark(barkTags(events, action));
     return true;
+  }
+
+  /** Fold the finished heist into the campaign save and show the summary. */
+  private toSummary(): void {
+    const result = heistResult(this.state);
+    if (!this.campaign || !result) return;
+    const outcome = concludeHeist(this.campaign.save, result, this.campaign.prepared, this.pack);
+    this.scene.start('Summary', { outcome, result });
+  }
+
+  /** A short speech bubble over the farmer, picked from the bark pool for the first tag that has lines. */
+  private bark(tags: string[]): void {
+    for (const tag of tags) {
+      if (this.bubble && !URGENT_BARKS.has(tag)) continue;
+      const key = pickBark(this.pack, [tag], this.barks);
+      if (!key) continue;
+      const player = this.state.entities[this.state.player.entityId];
+      if (!player) return;
+      const c = tileCenter(player.pos, this.origin);
+      const bubble = this.add
+        .text(Math.round(c.x), Math.round(c.y - 12), t(this.pack, key), {
+          fontFamily: 'monospace',
+          fontSize: '8px',
+          color: '#1b1b1b',
+          backgroundColor: '#f8f9fa',
+          padding: { x: 3, y: 2 },
+          wordWrap: { width: 180 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(6);
+      this.bubble?.destroy();
+      this.floaters.delete(this.bubble!);
+      this.bubble = bubble;
+      // keep it on screen
+      bubble.setX(Math.round(Phaser.Math.Clamp(bubble.x, bubble.width / 2 + 2, this.scale.width - bubble.width / 2 - 2)));
+      this.floaters.add(bubble);
+      this.tweens.add({
+        targets: bubble,
+        alpha: 0,
+        delay: BARK_MS,
+        duration: 300,
+        onComplete: () => {
+          this.floaters.delete(bubble);
+          if (this.bubble === bubble) this.bubble = null;
+          bubble.destroy();
+        },
+      });
+      return;
+    }
   }
 
   /**
@@ -359,7 +430,7 @@ export class GameScene extends Phaser.Scene {
     this.drawOverlay();
     this.drawEntities();
     const result = heistResult(this.state);
-    if (result) this.endPanel.show(result, this.state.turn);
+    if (result) this.endPanel.show(result, this.state.turn, this.campaign ? 'ui.endContinue' : 'ui.endRetry');
   }
 
   /** Small number that rises and fades from a tile, e.g. loot value on pickup. */
@@ -451,4 +522,21 @@ export class GameScene extends Phaser.Scene {
         .setVisible(true);
     }
   }
+}
+
+/** Bark tags for one step, most telling first (the scene shows at most one bark per step). */
+function barkTags(events: GameEvent[], action: Action): string[] {
+  const tags: string[] = [];
+  for (const e of events) {
+    if (e.kind === 'phaseChanged' && e.to === 'lost') tags.push('lost');
+    if (e.kind === 'phaseChanged' && e.to === 'won') tags.push('escaped');
+  }
+  for (const e of events) {
+    if (e.kind === 'caught') tags.push(...(e.heartsLeft === 1 ? ['lowHeart', 'caught'] : ['caught']));
+  }
+  if (events.some((e) => e.kind === 'spotted')) tags.push('spotted');
+  if (events.some((e) => e.kind === 'lootTaken')) tags.push('lootTaken');
+  for (const e of events) if (e.kind === 'toolUsed') tags.push(`toolUsed:${e.toolId}`);
+  if (action.kind === 'useTool' && !tags.some((x) => x.startsWith('toolUsed'))) tags.push('toolUsed');
+  return tags;
 }

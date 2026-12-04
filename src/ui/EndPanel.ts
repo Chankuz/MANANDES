@@ -10,6 +10,7 @@ export class EndPanel {
   private readonly container: Phaser.GameObjects.Container;
   private readonly title: Phaser.GameObjects.Text;
   private readonly details: Phaser.GameObjects.Text;
+  private readonly hint: Phaser.GameObjects.Text;
 
   constructor(
     scene: Phaser.Scene,
@@ -23,17 +24,17 @@ export class EndPanel {
     const style = { fontFamily: 'monospace', align: 'center', wordWrap: { width: W - 20 } } as const;
     this.title = scene.add.text(0, -26, '', { ...style, fontSize: '8px' }).setOrigin(0.5, 0.5);
     this.details = scene.add.text(0, 2, '', { ...style, fontSize: '8px', color: '#e0e1dd' }).setOrigin(0.5, 0.5);
-    const retry = scene.add
-      .text(0, 28, t(pack, 'ui.endRetry'), { ...style, fontSize: '8px', color: '#ffd166' })
-      .setOrigin(0.5, 0.5);
+    this.hint = scene.add.text(0, 28, '', { ...style, fontSize: '8px', color: '#ffd166' }).setOrigin(0.5, 0.5);
     this.container = scene.add
-      .container(Math.floor(width / 2), Math.floor(height / 2), [box, this.title, this.details, retry])
+      .container(Math.floor(width / 2), Math.floor(height / 2), [box, this.title, this.details, this.hint])
       .setDepth(10)
       .setVisible(false);
   }
 
   /** `turn` is the turn the heist ended on (matches the HUD; stats.turns only counts finished enemy phases). */
-  show(result: HeistResult, turn: number): void {
+  /** `hintKey`: what the next key does — retry (quick heist) or continue (campaign). */
+  show(result: HeistResult, turn: number, hintKey = 'ui.endRetry'): void {
+    this.hint.setText(t(this.pack, hintKey));
     const won = result.outcome === 'escaped';
     this.title.setText(t(this.pack, won ? 'ui.heistWon' : 'ui.heistLost')).setColor(won ? '#80ed99' : '#ff8fa3');
     this.details.setText(t(this.pack, 'ui.endStats', { loot: result.lootValue, turns: turn }));
