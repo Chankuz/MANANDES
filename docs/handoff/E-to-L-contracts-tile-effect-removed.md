@@ -12,6 +12,6 @@ both places (one-line change each).
 
 **For C (rendering), `TileEffect.sourceId` values in use:**
 - `'mudBucket'` — slippery mud (tag `slippery`), permanent until cleaned.
-- `'motionSensor'` — countermeasure sensor (tags `[]`), permanent.
+- `'motionSensor'` — countermeasure sensor (tag `sensor`, contracts v2), permanent.
 - `'scent'` — the player's last `scentTrail` tiles, only while a scent enemy (dog) is in the room.
   Probably should NOT be drawn (or only as faint paw prints).

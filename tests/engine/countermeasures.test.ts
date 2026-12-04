@@ -39,6 +39,21 @@ describe('addEnemies', () => {
     expect(manhattan(g!.pos, s.entities.player!.pos)).toBeGreaterThanOrEqual(4);
   });
 
+  it("v2 favoriteRoutes: the route guard goes into the city's favourite third of the room", () => {
+    const pack = buildPack({ rows: HALL });
+    for (const [side, rows] of [['left', [1, 2]], ['middle', [3]], ['right', [4, 5]]] as const) {
+      for (let seed = 0; seed < 5; seed++) {
+        const s = newHeist(pack, opts(seed, { countermeasures: ['routeGuards'], favoriteRoutes: [`f0r0:${side}`] }));
+        const [g] = ofDef(s, 'mallGuard');
+        expect(rows as readonly number[], `${side} seed ${seed}`).toContain(g!.pos.y);
+        expect(manhattan(g!.pos, s.entities.player!.pos)).toBeGreaterThanOrEqual(4);
+      }
+    }
+    // a favourite for another room is ignored: obvious route
+    const other = newHeist(pack, opts(1, { countermeasures: ['routeGuards'], favoriteRoutes: ['f1r2:left'] }));
+    expect(ofDef(other, 'mallGuard')[0]!.pos.y).toBe(3);
+  });
+
   it('extraCleaners adds a cleaner bot', () => {
     const pack = buildPack({ rows: HALL });
     expect(ofDef(newHeist(pack, opts(1, cm('extraCleaners'))), 'cleanerBot')).toHaveLength(1);
@@ -49,7 +64,7 @@ describe('addSensors (motionSensors)', () => {
   it('places 2 sensors; stepping on one makes noise and raises heat', () => {
     const pack = buildPack({ rows: ['#############', '#...........#', '#...........#', 'P...........>', '#...........#', '#.....g.....#', '#############'] });
     const s0 = newHeist(pack, opts(3, cm('motionSensors')));
-    const sensors = s0.tileEffects.filter((t) => t.sourceId === 'motionSensor');
+    const sensors = s0.tileEffects.filter((t) => t.tags.includes('sensor'));
     expect(sensors).toHaveLength(2);
     for (const t of sensors) {
       expect(tileAt(s0.grid, t.pos)).toBe('floor');

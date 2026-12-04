@@ -147,7 +147,7 @@ export function legalActions(state: GameState, pack: ContentPack): Action[] {
 const SENSOR_NOISE_RADIUS = 4;
 const SENSOR_HEAT = 10;
 function stepOnSensor(ctx: StepCtx, p: Vec2): void {
-  if (!ctx.s.tileEffects.some((t) => t.sourceId === MOTION_SENSOR && samePos(t.pos, p))) return;
+  if (!ctx.s.tileEffects.some((t) => t.tags.includes('sensor') && samePos(t.pos, p))) return;
   const ping: Entity = { id: `${MOTION_SENSOR}:${p.x},${p.y}`, kind: 'object', defId: MOTION_SENSOR, pos: { ...p }, facing: 'S', tags: ['noise'], statuses: [] };
   raiseHeat(ctx.s, SENSOR_HEAT, ctx.events);
   emitNoises(ctx, [{ entity: ping, radius: SENSOR_NOISE_RADIUS }]);

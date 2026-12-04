@@ -130,7 +130,7 @@ export function newHeist(pack: ContentPack, opts: HeistOptions): GameState {
     stats: { ...emptyStats(), lootAvailable },
   };
 
-  applyCountermeasures(state, pack, rng, nextId);
+  applyCountermeasures(state, pack, rng, nextId, opts.favoriteRoutes);
   initEnemies(state, pack, rng);
   state.rngState = rng.state();
   planIntents(state, pack, []);
