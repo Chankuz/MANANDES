@@ -27,6 +27,7 @@ Status: `todo` → `doing` → `review` → `done` · Current tier: **Tier 0** �
 
 - E: reaction-rule engine reading `rules.json` — rule #1 is now data (`decoyDrawsAnimals`, `animalsFindDecoy`); see `docs/handoff/K-to-E-rules-decoy-animals.md` (dedupe answered in CONTRACTS.md §7). K adds rules #3–#8 alongside.
 - E: `spawnDecoy` (scarecrow) + `spawnAnimals` (chickens) tool effects.
+- L: contracts v1 — add `DistrictDef.lootValue {min,max}` (rolled with seeded RNG) + `DistrictDef.greedThresholds number[]` (3→2→1 steps), answering `docs/handoff/E-to-L-contracts-loot.md`; E keeps `LOOT_VALUE = 100` until then. Do this before scheduling greed.
 - K: `cctvCamera` + `counterClerk` enemy defs so rooms can use the `c` / `k` legend chars.
 
 ## Bugs (QA files them here, tagged with the owner)
