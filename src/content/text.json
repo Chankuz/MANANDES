@@ -1,7 +1,12 @@
 {
   "ui": [
     { "key": "ui.toolChickensDesc", "text": "Release 3 chickens. They wander, cluck, and guards go check." },
-    { "key": "ui.toolScarecrowDesc", "text": "Plant a scarecrow. Any guard who spots it stares it down for 3 turns. The scarecrow always wins." }
+    { "key": "ui.toolScarecrowDesc", "text": "Plant a scarecrow. Any guard who spots it stares it down for 3 turns. The scarecrow always wins." },
+    { "key": "ui.toolBeehiveDesc", "text": "Lob a hive. The bees chase the nearest enemy for 3 turns. Shields and drones don't care." },
+    { "key": "ui.toolHayBaleDesc", "text": "Drop a hay bale next to you. Blocks sight lines and cameras. Push it to move it." },
+    { "key": "ui.toolMudBucketDesc", "text": "Spill mud on 3 tiles. Anyone who walks in slides 2 more. Two sliders collide: both see stars." },
+    { "key": "ui.toolRakeDesc", "text": "Bonk an unaware guard from behind. Facing you? That's a heart, and your pride." },
+    { "key": "ui.toolCowBellDesc", "text": "Ring it from far away. Guards drift over to check. Weak, but it barely runs out." }
   ],
   "names": [
     { "key": "names.districtBranch", "text": "Market Street Branch" },
@@ -15,6 +20,11 @@
     { "key": "names.laserGate", "text": "Laser Gate" },
     { "key": "names.chickens", "text": "Chickens" },
     { "key": "names.scarecrow", "text": "Scarecrow" },
+    { "key": "names.beehive", "text": "Beehive" },
+    { "key": "names.hayBale", "text": "Hay Bale" },
+    { "key": "names.mudBucket", "text": "Mud Bucket" },
+    { "key": "names.rake", "text": "Rake" },
+    { "key": "names.cowBell", "text": "Cow Bell" },
     { "key": "names.cmAnimalSpeakers", "text": "Animal-Repellent Speakers" }
   ],
   "headlines": [
