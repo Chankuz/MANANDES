@@ -6,20 +6,21 @@
  * turn, and runEnemyPhase() executes exactly that intent. (Later: reactions during the player
  * turn may replace an intent; they must emit 'intentChanged' when they do.)
  *
- * Tier 0 / E-02 scope: only 'patrol' moves. No sight, heat, catching or collisions yet, so a
- * guard currently walks its path even onto the player's tile.
+ * An enemy whose path reaches the player stops on the tile before and catches them
+ * (src/combat/catch.ts); the executed move is then the announced path, truncated.
+ * Enemies may share tiles with each other and with animals/loot; they never share the player's.
  */
+import { catchPlayer } from '../combat/catch';
 import { DIR_VEC, addVec, dirBetween, samePos, tileAt } from './grid';
 import { pick } from './rng';
 import type { ContentPack, Dir, EnemyDef, Entity, GameEvent, GameState, Intent, Rng, Vec2 } from './types';
+import { enemiesOf, playerEntity } from './world';
 
 function enemyDef(pack: ContentPack, e: Entity): EnemyDef {
   const def = pack.enemies.find((d) => d.id === e.defId);
   if (!def) throw new Error(`unknown enemy def '${e.defId}' for '${e.id}'`);
   return def;
 }
-
-const enemiesOf = (state: GameState): Entity[] => Object.values(state.entities).filter((e) => e.kind === 'enemy');
 
 /** Guards patrol floor and doors only — they do not wander onto the entry/exit tiles. */
 const isPatrolTile = (state: GameState, p: Vec2): boolean => {
@@ -80,33 +81,42 @@ export function planIntents(state: GameState, pack: ContentPack, events: GameEve
   }
 }
 
-function walk(e: Entity, path: Vec2[], events: GameEvent[]): void {
+/** Walk `path` until it would enter the player's tile; then catch. Returns the steps actually taken. */
+function walk(state: GameState, e: Entity, path: Vec2[], events: GameEvent[]): number {
+  let steps = 0;
   for (const to of path) {
+    if (samePos(to, playerEntity(state).pos)) {
+      catchPlayer(state, e, events);
+      return steps;
+    }
+    steps++;
     const from = e.pos;
     e.pos = { x: to.x, y: to.y };
     e.facing = dirBetween(from, to);
     events.push({ kind: 'moved', entityId: e.id, from, to: { ...e.pos } });
   }
+  return steps;
 }
 
-/** Execute every enemy's announced intent, in entity order. */
+/** Execute every enemy's announced intent, in entity order. Stops early if the player is lost. */
 export function runEnemyPhase(state: GameState, _pack: ContentPack, events: GameEvent[]): void {
   for (const e of enemiesOf(state)) {
+    if (state.phase === 'lost') return;
     const intent = e.intent;
     if (!intent) continue;
     switch (intent.kind) {
       case 'move': {
-        walk(e, intent.path, events);
+        const steps = walk(state, e, intent.path, events);
         const route = e.patrol;
         if (route && route.length > 1) {
-          const next = ((e.patrolIndex ?? 0) + intent.path.length) % route.length;
+          const next = ((e.patrolIndex ?? 0) + steps) % route.length;
           if (samePos(route[next]!, e.pos)) e.patrolIndex = next;
         }
         break;
       }
       case 'investigate':
       case 'chase':
-        walk(e, intent.path, events);
+        walk(state, e, intent.path, events);
         break;
       case 'turn':
         e.facing = intent.facing;

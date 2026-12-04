@@ -14,7 +14,8 @@
 import { runEnemyPhase, planIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos } from './grid';
 import { PLAYER_MOVES_PER_TURN } from './heist';
-import { DIRS, type Action, type ContentPack, type Entity, type GameEvent, type GameState, type StepResult, type Vec2 } from './types';
+import { DIRS, type Action, type ContentPack, type GameEvent, type GameState, type Phase, type StepResult, type Vec2 } from './types';
+import { isBlocked, playerEntity } from './world';
 
 export class IllegalActionError extends Error {
   constructor(
@@ -24,19 +25,6 @@ export class IllegalActionError extends Error {
     super(`illegal action '${action.kind}': ${reason}`);
     this.name = 'IllegalActionError';
   }
-}
-
-function playerEntity(state: GameState): Entity {
-  const p = state.entities[state.player.entityId];
-  if (!p) throw new Error('state has no player entity');
-  return p;
-}
-
-/** Enemies (and later pushable objects) block movement; loot does not. */
-function isBlocked(state: GameState, p: Vec2): boolean {
-  if (!isWalkable(state.grid, p)) return true;
-  if (state.tileEffects.some((t) => t.blocksMovement && samePos(t.pos, p))) return true;
-  return Object.values(state.entities).some((e) => (e.kind === 'enemy' || e.kind === 'object') && samePos(e.pos, p));
 }
 
 function checkMovePath(state: GameState, path: Vec2[]): string | null {
@@ -166,8 +154,9 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       s.phase = 'enemy';
       events.push({ kind: 'phaseChanged', from: 'player', to: 'enemy' });
       runEnemyPhase(s, pack, events);
-      s.turn += 1;
       s.stats.turns += 1;
+      if ((s.phase as Phase) === 'lost') break; // caught with no hearts left; phaseChanged already emitted
+      s.turn += 1;
       s.player.movesLeft = PLAYER_MOVES_PER_TURN;
       s.player.actionUsed = false;
       planIntents(s, pack, events);
