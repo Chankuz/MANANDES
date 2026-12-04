@@ -6,7 +6,13 @@
     { "key": "ui.toolHayBaleDesc", "text": "Drop a hay bale next to you. Blocks sight lines and cameras. Push it to move it." },
     { "key": "ui.toolMudBucketDesc", "text": "Spill mud on 3 tiles. Anyone who walks in slides 2 more. Two sliders collide: both see stars." },
     { "key": "ui.toolRakeDesc", "text": "Bonk an unaware guard from behind. Facing you? That's a heart, and your pride." },
-    { "key": "ui.toolCowBellDesc", "text": "Ring it from far away. Guards drift over to check. Weak, but it barely runs out." }
+    { "key": "ui.toolCowBellDesc", "text": "Ring it from far away. Guards drift over to check. Weak, but it barely runs out." },
+    { "key": "ui.controlsHint", "text": "click / WASD move · SPACE end turn · R restart" },
+    { "key": "ui.toastUnreachable", "text": "Can't get there from here. Not even with a tractor." },
+    { "key": "ui.caught", "text": "Caught! The bank adds your overalls to the collateral." },
+    { "key": "ui.heistWon", "text": "You got out! The bank calls it a 'minor rounding error'." },
+    { "key": "ui.heistLost", "text": "Heist over. Back to the barn to lick your wounds and plan." },
+    { "key": "ui.usesLeft", "text": "{n} left" }
   ],
   "names": [
     { "key": "names.districtBranch", "text": "Market Street Branch" },
@@ -25,13 +31,23 @@
     { "key": "names.mudBucket", "text": "Mud Bucket" },
     { "key": "names.rake", "text": "Rake" },
     { "key": "names.cowBell", "text": "Cow Bell" },
-    { "key": "names.cmAnimalSpeakers", "text": "Animal-Repellent Speakers" }
+    { "key": "names.cmAnimalSpeakers", "text": "Animal-Repellent Speakers" },
+    { "key": "names.cmRouteGuards", "text": "Route Guards" },
+    { "key": "names.cmMotionSensors", "text": "Motion Sensors" },
+    { "key": "names.cmExtraCleaners", "text": "Extra Cleaner Bots" },
+    { "key": "names.cmFastCameras", "text": "Faster Cameras" },
+    { "key": "names.cmExtraRiot", "text": "Riot Squad" }
   ],
   "headlines": [
     { "key": "headlines.strawHatReturns", "text": "STRAW HAT BANDIT STRIKES AGAIN — BANK BLAMES 'POULTRY'", "when": ["animalUse"] }
   ],
   "dossier": [
-    { "key": "dossier.cmAnimalSpeakers", "text": "Subject relies on livestock. Installed speakers that annoy chickens." }
+    { "key": "dossier.cmAnimalSpeakers", "text": "Subject relies on livestock. Installed speakers that annoy chickens." },
+    { "key": "dossier.cmRouteGuards", "text": "Subject takes the same path every time. Posted a guard on it. With a thermos." },
+    { "key": "dossier.cmMotionSensors", "text": "Nobody sees the subject coming. Floor sensors installed. Nobody needs to see now." },
+    { "key": "dossier.cmExtraCleaners", "text": "Mud and hay everywhere. Ordered another cleaning robot, billed to 'farm damage'." },
+    { "key": "dossier.cmFastCameras", "text": "Subject loves blind spots. Cameras now spin twice as fast. Slightly dizzy." },
+    { "key": "dossier.cmExtraRiot", "text": "Subject is loud and grabs everything. Riot squad on standby by the snack machine." }
   ],
   "barks": [
     { "key": "barks.caughtOnce", "text": "Ow. That's my good overalls.", "when": ["caught"] }

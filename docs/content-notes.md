@@ -20,5 +20,11 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `lobbySimple` (room, start/tutorial, 11×7) — one guard patrols an open row; straight walk P→exit, 2 loot off the path. Teaches intent reading.
 - `tellerHall` (room, normal, 17×9) — wall with a door splits the hall; 2 guards (one per half), loot in the 4 corners. Rewards lures that pull a guard off the door.
 - `depositBoxes` (room, normal, 19×11) — enter bottom, exit top via a 1-wide corridor a guard patrols; box blocks give cover. Counters rushing the exit; wants a decoy or noise to clear the corridor.
+- `routeGuards` (countermeasure, routeRepeat) — +1 mallGuard placed on the player's favourite route.
+- `motionSensors` (countermeasure, stealth) — +2 sensors; sneaking past sight cones stops being free.
 - `animalSpeakers` (countermeasure) — answers heavy animal use: animals are ignored.
+- `extraCleaners` (countermeasure, terrainUse) — +1 cleanerBot that cleans mud and clears hay.
+- `fastCameras` (countermeasure, blindSpots) — cctvCamera `rotateEvery` −1 (2 → 1), so blind-spot timing gets tight.
+- `extraRiot` (countermeasure, loudGreedy) — +1 riotCop (shield, bees useless) for loud, greedy runs.
+- `ui.*` lines for C: controlsHint, toastUnreachable, caught, heistWon, heistLost, usesLeft (`{n}` = number placeholder).
 - `decoyDrawsAnimals` + `animalsFindDecoy` (rules) — core rule #1 in both placement orders: animals run to a decoy for 3 turns (scarecrow + chickens = guards watch a chicken party). No maxDistance, rooms are small.
