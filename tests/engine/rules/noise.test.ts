@@ -119,14 +119,13 @@ describe('rule ordering, dedupe and nullify (CONTRACTS §7)', () => {
 
 describe('investigating guards', () => {
   it('walk to the noise, give up (unaware) and return to their patrol', () => {
-    const pack = buildPack({ rows: NEAR });
+    // the player is sealed in a walled pocket at (1,1): never seen, never reachable
+    const pack = buildPack({ rows: ['#########', '#P#.....#', '###.....#', '#...g...#', '#########'] });
     let s = newHeist(pack, opts(1));
     const id = guards(s)[0]!.id;
     const route = guards(s)[0]!.patrol!;
-    s = step(s, { kind: 'move', path: [{ x: 2, y: 1 }] }, pack).state;
-    s = step(s, release, pack).state;
-    // player retreats out of the way, then waits; chickens live 4 phases
-    s = step(s, { kind: 'move', path: [{ x: 1, y: 1 }] }, pack).state;
+    s = step(s, release, pack).state; // chickens on (3,2), (3,1), (4,2); chickens live 4 phases
+    expect(s.entities[id]!.awareness).toBe('suspicious');
     let sawUnawareAgain = false;
     for (let i = 0; i < 12 && s.phase === 'player'; i++) {
       const { state, events } = step(s, { kind: 'endTurn' }, pack);

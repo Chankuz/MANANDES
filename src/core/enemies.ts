@@ -13,10 +13,13 @@
  */
 import { catchPlayer } from '../combat/catch';
 import type { StepCtx } from './ctx';
+import { checkSight } from './detection';
+import { raiseHeat } from './heat';
 import { DIR_VEC, addVec, dirBetween, samePos, tileAt } from './grid';
 import { findPath } from './pathing';
+import { sightTiles } from './sight';
 import { pick } from './rng';
-import type { ContentPack, Dir, EnemyDef, Entity, GameEvent, GameState, Intent, Rng, Vec2 } from './types';
+import { DIRS, type ContentPack, type Dir, type EnemyDef, type Entity, type GameEvent, type GameState, type Intent, type Rng, type Vec2 } from './types';
 import { enterTile } from './terrain';
 import { enemiesOf, hasStatus, isKnockedOut, playerEntity } from './world';
 
@@ -67,14 +70,48 @@ export function initEnemies(state: GameState, pack: ContentPack, rng: Rng): void
   }
 }
 
-function planIntent(state: GameState, e: Entity, def: EnemyDef, events: GameEvent[]): Intent {
+const clockwise = (d: Dir): Dir => DIRS[(DIRS.indexOf(d) + 1) % DIRS.length]!;
+
+function seesPlayer(state: GameState, pack: ContentPack, e: Entity): boolean {
+  const me = playerEntity(state).pos;
+  return sightTiles(state, pack, e.id).some((p) => samePos(p, me));
+}
+
+function planIntent(state: GameState, pack: ContentPack, e: Entity, def: EnemyDef, events: GameEvent[]): Intent {
   if (isKnockedOut(e) || hasStatus(e, 'stunned')) return { kind: 'wait' };
-  // Lured (e.g. a dog drawn to a chicken): head for the lure.
+  // Lured (a dog drawn to a chicken, a guard staring at a scarecrow): head for the lure, then face it.
   const lureId = e.statuses.find((st) => st.kind === 'lured')?.targetId;
   const lureTarget = lureId ? state.entities[lureId] : undefined;
   if (lureTarget) {
     const path = findPath(state, e.pos, lureTarget.pos);
+    if (path && path.length === 0 && !samePos(e.pos, lureTarget.pos)) {
+      const facing = dirBetween(e.pos, lureTarget.pos);
+      if (Math.abs(e.pos.x - lureTarget.pos.x) + Math.abs(e.pos.y - lureTarget.pos.y) === 1 && facing !== e.facing) {
+        return { kind: 'turn', facing };
+      }
+    }
     return path ? { kind: 'chase', targetId: lureTarget.id, path: path.slice(0, def.speed) } : { kind: 'wait' };
+  }
+  // Cameras sweep clockwise every `rotateEvery` turns; they never move.
+  if (def.behaviour === 'rotate') {
+    const every = def.params?.rotateEvery ?? 0;
+    return every > 0 && state.turn % every === 0 ? { kind: 'turn', facing: clockwise(e.facing) } : { kind: 'wait' };
+  }
+  // Clerks press the alarm every turn they are alert and can see the player.
+  if (def.behaviour === 'stationaryAlarm') {
+    return e.awareness === 'alert' && seesPlayer(state, pack, e) ? { kind: 'alarm' } : { kind: 'wait' };
+  }
+  // Alert: chase while the player is in sight; lose sight → suspicious, check where they went.
+  if (e.awareness === 'alert') {
+    const me = playerEntity(state);
+    if (seesPlayer(state, pack, e)) {
+      const path = findPath(state, e.pos, me.pos);
+      if (path) return { kind: 'chase', targetId: me.id, path: path.slice(0, def.speed) };
+    }
+    events.push({ kind: 'awarenessChanged', entityId: e.id, from: 'alert', to: 'suspicious' });
+    e.awareness = 'suspicious';
+    const path = findPath(state, e.pos, me.pos);
+    if (path && path.length) return { kind: 'investigate', target: { ...me.pos }, path: path.slice(0, def.speed) };
   }
   // Investigating: keep heading for the noise; on arrival (or if unreachable) give up → unaware.
   if (e.intent?.kind === 'investigate') {
@@ -105,7 +142,7 @@ function planIntent(state: GameState, e: Entity, def: EnemyDef, events: GameEven
 /** Set every enemy's intent for the coming player turn, emitting one 'intentChanged' per enemy. */
 export function planIntents(state: GameState, pack: ContentPack, events: GameEvent[]): void {
   for (const e of enemiesOf(state)) {
-    e.intent = planIntent(state, e, enemyDef(pack, e), events);
+    e.intent = planIntent(state, pack, e, enemyDef(pack, e), events);
     events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(e.intent) });
   }
 }
@@ -115,7 +152,7 @@ export function syncIntents(ctx: StepCtx): void {
   for (const id of ctx.replan) {
     const e = ctx.s.entities[id];
     if (!e || e.kind !== 'enemy') continue;
-    e.intent = planIntent(ctx.s, e, enemyDef(ctx.pack, e), ctx.events);
+    e.intent = planIntent(ctx.s, ctx.pack, e, enemyDef(ctx.pack, e), ctx.events);
     ctx.events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(e.intent) });
   }
   ctx.replan.clear();
@@ -170,11 +207,14 @@ export function runEnemyPhase(ctx: StepCtx): void {
         e.facing = intent.facing;
         events.push({ kind: 'turned', entityId: e.id, facing: intent.facing });
         break;
-      case 'wait':
       case 'alarm':
+        raiseHeat(state, enemyDef(ctx.pack, e).heatOnSpot, events);
+        break;
+      case 'wait':
       case 'stamp':
-        // 'alarm' / 'stamp' arrive with heat and the boss; nothing to do yet.
+        // 'stamp' arrives with the boss.
         break;
     }
+    checkSight(ctx);
   }
 }

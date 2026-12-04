@@ -85,6 +85,7 @@ describe('intent is a promise', () => {
     let guardSteps = 0;
     let truncated = 0;
     let investigated = 0;
+    let chased = 0;
     for (let seed = 0; seed < 100; seed++) {
       const rng = createRng(seed * 7919 + 1);
       let s = newHeist(pack, opts(seed, { loadout: ['chickens', 'scarecrow'] }));
@@ -123,6 +124,7 @@ describe('intent is a promise', () => {
           const after = next.entities[id]!;
           if (intent && 'path' in intent) {
             if (intent.kind === 'investigate') investigated++;
+            if (intent.kind === 'chase' && intent.targetId === 'player') chased++;
             // executed = the announced path, cut short only when this guard caught the player
             const done = moves.map((m) => (m.kind === 'moved' ? m.to : null));
             expect(done, `seed ${seed} ${id}`).toEqual(intent.path.slice(0, done.length));
@@ -160,6 +162,7 @@ describe('intent is a promise', () => {
     expect(guardSteps).toBeGreaterThan(1000);
     expect(truncated).toBeGreaterThan(0);
     expect(investigated).toBeGreaterThan(20); // chickens' noise redirects guards mid-turn
+    expect(chased).toBeGreaterThan(20); // spotted twice → alert → chase, still exactly as announced
   });
 
   it('enemy phase events are bracketed by phaseChanged', () => {

@@ -16,6 +16,7 @@
 import { runAnimalPhase } from './animals';
 import { fireRules } from '../rules/engine';
 import { newCtx } from './ctx';
+import { checkSight } from './detection';
 import { planIntents, runEnemyPhase, syncIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos, tileAt } from './grid';
 import { districtOf, stepsPerTurn } from './heist';
@@ -166,6 +167,7 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
         for (const e of Object.values(s.entities)) {
           if (e.kind === 'loot' && samePos(e.pos, to)) takeLoot(s, e, events);
         }
+        checkSight(ctx); // walking through a cone gets you seen
       }
       s.player.movesLeft -= action.path.length;
       if (tileAt(s.grid, player.pos) === 'exit') {
@@ -181,12 +183,12 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
 
     case 'useTool':
       applyUseTool(ctx, action.slot, action.target);
-      syncIntents(ctx);
+      checkSight(ctx);
       break;
 
     case 'push':
       applyPush(ctx, action.targetId, action.dir);
-      syncIntents(ctx);
+      checkSight(ctx);
       break;
 
     case 'endTurn':
@@ -214,6 +216,8 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       // checkAction already rejected everything else.
       throw new IllegalActionError('unhandled action', action);
   }
+  // reactions during the player's step (spotting, stuns, knock-outs) re-announce intents now
+  if (action.kind !== 'endTurn' && s.phase === 'player') syncIntents(ctx);
   // [B-02] a heist that ends mid-turn (escape, a fatal rake miss) still played that turn
   if (s.phase === 'won' || s.phase === 'lost') s.stats.turns = s.turn;
   s.rngState = ctx.rng.state();
