@@ -4,7 +4,7 @@ import { isAdjacent } from '../../src/core/grid';
 import { createRng } from '../../src/core/rng';
 import type { ContentPack, Entity, GameState, Intent, RoomTemplate } from '../../src/core/types';
 import { validateContentPack } from '../../src/content/schema';
-import { opts, packWithRooms, realRoomsAsStarts } from './helpers';
+import { lobbyPack, opts, packWithRooms, realRoomsAsStarts } from './helpers';
 
 const enemies = (s: GameState): Entity[] => Object.values(s.entities).filter((e) => e.kind === 'enemy');
 
@@ -21,7 +21,7 @@ function mixedPack(): ContentPack {
 
 describe('patrol setup', () => {
   it('every guard starts with a route and a move intent of `speed` steps along walkable, adjacent tiles', () => {
-    const pack = realRoomsAsStarts('lobbySimple');
+    const pack = lobbyPack();
     const speed = pack.enemies.find((e) => e.id === 'mallGuard')!.speed;
     const s = newHeist(pack, opts(1));
     const [g] = enemies(s);
@@ -38,7 +38,7 @@ describe('patrol setup', () => {
   });
 
   it('the starting patrol direction comes from the seed', () => {
-    const pack = realRoomsAsStarts('lobbySimple'); // lobbySimple guard sits mid-corridor at (3,2)
+    const pack = lobbyPack(); // fixture guard sits mid-corridor at (3,2)
     const firstX = new Set(
       Array.from({ length: 40 }, (_, seed) => {
         const i = enemies(newHeist(pack, opts(seed)))[0]!.intent as Extract<Intent, { kind: 'move' }>;
@@ -71,7 +71,7 @@ describe('patrol walks back and forth', () => {
   });
 
   it('a player move does not change an announced intent', () => {
-    const pack = realRoomsAsStarts('lobbySimple');
+    const pack = lobbyPack();
     const s0 = newHeist(pack, opts(4));
     const s1 = step(s0, { kind: 'move', path: [{ x: 1, y: 3 }] }, pack).state;
     expect(enemies(s1)[0]!.intent).toEqual(enemies(s0)[0]!.intent);
@@ -122,7 +122,7 @@ describe('intent is a promise', () => {
   });
 
   it('enemy phase events are bracketed by phaseChanged', () => {
-    const pack = realRoomsAsStarts('lobbySimple');
+    const pack = lobbyPack();
     const { events } = step(newHeist(pack, opts(1)), { kind: 'endTurn' }, pack);
     expect(events[0]).toEqual({ kind: 'phaseChanged', from: 'player', to: 'enemy' });
     expect(events.at(-1)).toEqual({ kind: 'phaseChanged', from: 'enemy', to: 'player' });

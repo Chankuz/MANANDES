@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkAction, engine, IllegalActionError, legalActions, newHeist, pathTo, step } from '../../src/core';
+import { checkAction, engine, IllegalActionError, legalActions, LOOT_VALUE, newHeist, pathTo, step } from '../../src/core';
+import { DEFAULT_LEGEND } from '../../src/content/schema';
 import { createRng } from '../../src/core/rng';
 import type { Action, GameState } from '../../src/core/types';
-import { basePack, deepFreeze, opts, packWithRooms, playerPos, realRoomsAsStarts } from './helpers';
+import { basePack, deepFreeze, lobbyPack, opts, packWithRooms, playerPos, realRoomsAsStarts } from './helpers';
 
-// Pinned to lobbySimple: player spawns at (0,3) on the entry tile, (0,2) and (0,4) are walls.
-const pack = realRoomsAsStarts('lobbySimple');
+// Layout tests use LOBBY_FIXTURE (helpers.ts), never src/content rooms.
+const pack = lobbyPack();
 
 const moveRight = (from: { x: number; y: number }, n: number) =>
   Array.from({ length: n }, (_, i) => ({ x: from.x + i + 1, y: from.y }));
@@ -27,16 +28,24 @@ describe('newHeist', () => {
     expect(s.stats.lootAvailable).toBe(loot.reduce((sum, e) => sum + (e.value ?? 0), 0));
   });
 
-  it('works with every room in the real content pack', () => {
+  it('works with every room in the real content pack (layout-independent invariants)', () => {
     const all = basePack();
+    const enemyIds = new Set(all.enemies.map((e) => e.id));
     for (const room of all.rooms) {
+      // count spawns straight from the ASCII, not via the engine's parser
+      const legend = { ...DEFAULT_LEGEND, ...room.legend };
+      const chars = [...room.rows.join('')].map((ch) => legend[ch]?.spawn);
+      const count = (pred: (sp: string | undefined) => boolean) => chars.filter(pred).length;
+
       const p = realRoomsAsStarts(room.id);
       let s = newHeist(p, opts(1));
-      expect(s.grid.width, room.id).toBe(room.rows[0]!.length);
-      expect(s.entities.player, room.id).toBeDefined();
-      for (const e of Object.values(s.entities).filter((x) => x.kind === 'enemy')) {
-        expect(e.intent, `${room.id} ${e.id}`).toBeDefined();
-      }
+      const ents = Object.values(s.entities);
+      const enemies = ents.filter((e) => e.kind === 'enemy');
+      expect(s.grid.width * s.grid.height, room.id).toBe(room.rows.length * room.rows[0]!.length);
+      expect(ents.filter((e) => e.kind === 'player'), room.id).toHaveLength(1);
+      expect(enemies.length, room.id).toBe(count((sp) => sp !== undefined && enemyIds.has(sp)));
+      expect(s.stats.lootAvailable, room.id).toBe(count((sp) => sp === 'loot') * LOOT_VALUE);
+      for (const e of enemies) expect(e.intent, `${room.id} ${e.id}`).toBeDefined();
       for (let i = 0; i < 5; i++) s = step(s, legalActions(s, p)[0]!, p).state;
     }
   });
