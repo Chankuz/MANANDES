@@ -13,3 +13,13 @@ export {
   PRIOR_STRENGTH,
 } from './bandit';
 export { sampleProfile, SAMPLE_PROFILE_IDS, type SampleProfileId } from './samples';
+export {
+  buildDossierEntry,
+  pickBark,
+  bankLetterFor,
+  bankLetterTags,
+  heistTags,
+  pickLine,
+  FEATURE_TAG_THRESHOLD,
+  type BankLetterOptions,
+} from './dossier';
