@@ -1,0 +1,122 @@
+/**
+ * Enemy setup, intent planning and the enemy phase.
+ * All functions mutate the (already cloned) working state they are given; callers own the cloning.
+ *
+ * Intent is a promise: planIntents() announces each enemy's next move at the start of the player
+ * turn, and runEnemyPhase() executes exactly that intent. (Later: reactions during the player
+ * turn may replace an intent; they must emit 'intentChanged' when they do.)
+ *
+ * Tier 0 / E-02 scope: only 'patrol' moves. No sight, heat, catching or collisions yet, so a
+ * guard currently walks its path even onto the player's tile.
+ */
+import { DIR_VEC, addVec, dirBetween, samePos, tileAt } from './grid';
+import { pick } from './rng';
+import type { ContentPack, Dir, EnemyDef, Entity, GameEvent, GameState, Intent, Rng, Vec2 } from './types';
+
+function enemyDef(pack: ContentPack, e: Entity): EnemyDef {
+  const def = pack.enemies.find((d) => d.id === e.defId);
+  if (!def) throw new Error(`unknown enemy def '${e.defId}' for '${e.id}'`);
+  return def;
+}
+
+const enemiesOf = (state: GameState): Entity[] => Object.values(state.entities).filter((e) => e.kind === 'enemy');
+
+/** Guards patrol floor and doors only — they do not wander onto the entry/exit tiles. */
+const isPatrolTile = (state: GameState, p: Vec2): boolean => {
+  const t = tileAt(state.grid, p);
+  return t === 'floor' || t === 'door';
+};
+
+/** Straight run of patrol tiles through `start` along one axis, ordered from the low end. */
+function segment(state: GameState, start: Vec2, back: Dir, fwd: Dir): Vec2[] {
+  let lo = start;
+  while (isPatrolTile(state, addVec(lo, DIR_VEC[back]))) lo = addVec(lo, DIR_VEC[back]);
+  const out = [lo];
+  for (let p = addVec(lo, DIR_VEC[fwd]); isPatrolTile(state, p); p = addVec(p, DIR_VEC[fwd])) out.push(p);
+  return out;
+}
+
+/**
+ * Back-and-forth route along the guard's longer free axis (row or column; ties broken by the seed),
+ * stored as a cycle: [a, b, c] → [a, b, c, b]. The starting direction at a mid-corridor spawn is
+ * also seeded. Returns the cycle and the guard's index in it.
+ */
+function patrolRoute(state: GameState, start: Vec2, rng: Rng): { route: Vec2[]; index: number } {
+  const row = segment(state, start, 'W', 'E');
+  const col = segment(state, start, 'N', 'S');
+  const line = row.length === col.length ? pick(rng, [row, col]) : row.length > col.length ? row : col;
+  if (line.length <= 1) return { route: [start], index: 0 };
+  const route = [...line, ...line.slice(1, -1).reverse()];
+  const candidates = route.flatMap((p, i) => (samePos(p, start) ? [i] : []));
+  return { route, index: pick(rng, candidates) };
+}
+
+/** Called once by newHeist after entities are spawned. Draws from `rng` in entity order. */
+export function initEnemies(state: GameState, pack: ContentPack, rng: Rng): void {
+  for (const e of enemiesOf(state)) {
+    if (enemyDef(pack, e).behaviour !== 'patrol') continue;
+    const { route, index } = patrolRoute(state, e.pos, rng);
+    e.patrol = route;
+    e.patrolIndex = index;
+    if (route.length > 1) e.facing = dirBetween(e.pos, route[(index + 1) % route.length]!);
+  }
+}
+
+function planIntent(e: Entity, def: EnemyDef): Intent {
+  const route = e.patrol;
+  if (def.behaviour === 'patrol' && route && route.length > 1 && def.speed > 0) {
+    const i = e.patrolIndex ?? 0;
+    const path = Array.from({ length: def.speed }, (_, k) => ({ ...route[(i + k + 1) % route.length]! }));
+    return { kind: 'move', path };
+  }
+  return { kind: 'wait' };
+}
+
+/** Set every enemy's intent for the coming player turn, emitting one 'intentChanged' per enemy. */
+export function planIntents(state: GameState, pack: ContentPack, events: GameEvent[]): void {
+  for (const e of enemiesOf(state)) {
+    e.intent = planIntent(e, enemyDef(pack, e));
+    events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(e.intent) });
+  }
+}
+
+function walk(e: Entity, path: Vec2[], events: GameEvent[]): void {
+  for (const to of path) {
+    const from = e.pos;
+    e.pos = { x: to.x, y: to.y };
+    e.facing = dirBetween(from, to);
+    events.push({ kind: 'moved', entityId: e.id, from, to: { ...e.pos } });
+  }
+}
+
+/** Execute every enemy's announced intent, in entity order. */
+export function runEnemyPhase(state: GameState, _pack: ContentPack, events: GameEvent[]): void {
+  for (const e of enemiesOf(state)) {
+    const intent = e.intent;
+    if (!intent) continue;
+    switch (intent.kind) {
+      case 'move': {
+        walk(e, intent.path, events);
+        const route = e.patrol;
+        if (route && route.length > 1) {
+          const next = ((e.patrolIndex ?? 0) + intent.path.length) % route.length;
+          if (samePos(route[next]!, e.pos)) e.patrolIndex = next;
+        }
+        break;
+      }
+      case 'investigate':
+      case 'chase':
+        walk(e, intent.path, events);
+        break;
+      case 'turn':
+        e.facing = intent.facing;
+        events.push({ kind: 'turned', entityId: e.id, facing: intent.facing });
+        break;
+      case 'wait':
+      case 'alarm':
+      case 'stamp':
+        // 'alarm' / 'stamp' arrive with heat and the boss; nothing to do yet.
+        break;
+    }
+  }
+}
