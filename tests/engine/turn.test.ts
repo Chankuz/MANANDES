@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { checkAction, engine, IllegalActionError, legalActions, newHeist, pathTo, step } from '../../src/core';
 import { createRng } from '../../src/core/rng';
 import type { Action, GameState } from '../../src/core/types';
-import { basePack, deepFreeze, opts, packWithRooms, playerPos } from './helpers';
+import { basePack, deepFreeze, opts, packWithRooms, playerPos, realRoomsAsStarts } from './helpers';
 
-// lobbySimple: player spawns at (0,3) on the entry tile, (0,2) and (0,4) are walls.
-const pack = basePack();
+// Pinned to lobbySimple: player spawns at (0,3) on the entry tile, (0,2) and (0,4) are walls.
+const pack = realRoomsAsStarts('lobbySimple');
 
 const moveRight = (from: { x: number; y: number }, n: number) =>
   Array.from({ length: n }, (_, i) => ({ x: from.x + i + 1, y: from.y }));
@@ -21,9 +21,24 @@ describe('newHeist', () => {
     expect(s.player.hearts).toBe(3);
     expect(s.player.loadout).toEqual([{ toolId: 'chickens', usesLeft: 2 }]);
     expect(playerPos(s)).toEqual({ x: 0, y: 3 });
-    const kinds = Object.values(s.entities).map((e) => e.kind).sort();
-    expect(kinds).toEqual(['enemy', 'loot', 'player']);
-    expect(s.stats.lootAvailable).toBeGreaterThan(0);
+    const kinds = new Set(Object.values(s.entities).map((e) => e.kind));
+    expect(kinds).toEqual(new Set(['enemy', 'loot', 'player']));
+    const loot = Object.values(s.entities).filter((e) => e.kind === 'loot');
+    expect(s.stats.lootAvailable).toBe(loot.reduce((sum, e) => sum + (e.value ?? 0), 0));
+  });
+
+  it('works with every room in the real content pack', () => {
+    const all = basePack();
+    for (const room of all.rooms) {
+      const p = realRoomsAsStarts(room.id);
+      let s = newHeist(p, opts(1));
+      expect(s.grid.width, room.id).toBe(room.rows[0]!.length);
+      expect(s.entities.player, room.id).toBeDefined();
+      for (const e of Object.values(s.entities).filter((x) => x.kind === 'enemy')) {
+        expect(e.intent, `${room.id} ${e.id}`).toBeDefined();
+      }
+      for (let i = 0; i < 5; i++) s = step(s, legalActions(s, p)[0]!, p).state;
+    }
   });
 
   it('grace mode gives 4 hearts', () => {
