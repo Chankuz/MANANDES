@@ -1,10 +1,50 @@
 [
   {
+    "id": "routeGuards",
+    "nameKey": "names.cmRouteGuards",
+    "counters": "routeRepeat",
+    "effects": [{ "kind": "addEnemies", "enemyId": "mallGuard", "count": 1, "placement": "favoriteRoute" }],
+    "iconKey": "icon-cm-route-guard",
+    "dossierLineKey": "dossier.cmRouteGuards"
+  },
+  {
+    "id": "motionSensors",
+    "nameKey": "names.cmMotionSensors",
+    "counters": "stealth",
+    "effects": [{ "kind": "addSensors", "count": 2 }],
+    "iconKey": "icon-cm-sensor",
+    "dossierLineKey": "dossier.cmMotionSensors"
+  },
+  {
     "id": "animalSpeakers",
     "nameKey": "names.cmAnimalSpeakers",
     "counters": "animalUse",
     "effects": [{ "kind": "ignoreTag", "tag": "animal" }],
     "iconKey": "icon-cm-speaker",
     "dossierLineKey": "dossier.cmAnimalSpeakers"
+  },
+  {
+    "id": "extraCleaners",
+    "nameKey": "names.cmExtraCleaners",
+    "counters": "terrainUse",
+    "effects": [{ "kind": "addEnemies", "enemyId": "cleanerBot", "count": 1, "placement": "random" }],
+    "iconKey": "icon-cm-cleaner",
+    "dossierLineKey": "dossier.cmExtraCleaners"
+  },
+  {
+    "id": "fastCameras",
+    "nameKey": "names.cmFastCameras",
+    "counters": "blindSpots",
+    "effects": [{ "kind": "modifyEnemy", "enemyId": "cctvCamera", "param": "rotateEvery", "delta": -1 }],
+    "iconKey": "icon-cm-camera",
+    "dossierLineKey": "dossier.cmFastCameras"
+  },
+  {
+    "id": "extraRiot",
+    "nameKey": "names.cmExtraRiot",
+    "counters": "loudGreedy",
+    "effects": [{ "kind": "addEnemies", "enemyId": "riotCop", "count": 1, "placement": "random" }],
+    "iconKey": "icon-cm-riot",
+    "dossierLineKey": "dossier.cmExtraRiot"
   }
 ]
