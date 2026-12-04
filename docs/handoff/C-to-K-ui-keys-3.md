@@ -11,3 +11,6 @@ K-09 covered the rest of this request (hudStatus with maxMoves/load/loot, heavyL
 - Contract / functions involved: `t(pack, key, vars)` in `src/ui/text.ts`; C deletes the fallback once the key exists.
 - How to test: `npm run validate:content`, then `npm run dev`. It only shows when every tile in a tool's range is blocked, so checking the text in the JSON is enough.
 - Urgency: normal
+
+## Batch 4 (C-06) — still missing in text.json (L, 2026-12-05)
+ui.gameTitle, ui.titleTagline, ui.titleNew, ui.titleContinue, ui.titleJudge, ui.sampleSneaky, ui.sampleChaotic, ui.sampleGreedy, ui.graceToggle, ui.on, ui.off, ui.farmDebt, ui.preheistTitle, ui.preheistIntro, ui.preheistStart, ui.backToTitle, ui.endContinue, ui.summaryDebt, ui.summaryDossier, ui.summaryLetter, ui.summaryNext, ui.summaryTitle, ui.campaignWon — use the placeholders in `PENDING_UI_TEXT` (src/ui/text.ts).

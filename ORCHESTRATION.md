@@ -72,7 +72,7 @@ git worktree list
 |---|---|---|---|---|---|
 | **L** | Lead / Orchestrator | `main` | `docs/`, `CLAUDE.md`, `src/core/types.ts`, `src/content/schema.ts`, config, merge | โค้ดฟีเจอร์ (ยกเว้น scaffold) | ตลอด |
 | **E** | Engine | `agent/engine` | `src/core/` (ยกเว้น types), `src/rules/`, `src/combat/`, `tests/engine/` | `src/scenes`, `src/ui`, `public/` | สัปดาห์ 1 → |
-| **C** | Client (Phaser) | `agent/client` | `src/scenes/`, `src/ui/`, `src/render/`, `src/audio/`, `index.html`, `vite.config.ts` | `src/core`, `src/rules`, `src/content` | สัปดาห์ 1 → |
+| **C** | Client (Phaser) | `agent/client` | `src/scenes/`, `src/ui/`, `src/render/`, `src/audio/`, `index.html`, `vite.config.ts`, `tests/client/` (since 2026-12-05) | `src/core`, `src/rules`, `src/content` | สัปดาห์ 1 → |
 | **K** | Content | `agent/content` | `src/content/*.json`, `tools/validate-content.ts`, `docs/content-notes.md` | โค้ดเกม | สัปดาห์ 1 (เบา) → 4 |
 | **Y** | City & Save | `agent/city` | `src/city/`, `src/save/`, `tests/city/` | `src/scenes`, `src/rules` | สัปดาห์ 2 → |
 | **A** | Art pipeline | `agent/art` | `tools/art/`, `public/assets/`, `palette.json`, `ASSETS.md` | `src/` | สัปดาห์ 1 (ทดสอบโมเดล), 4–7 |
