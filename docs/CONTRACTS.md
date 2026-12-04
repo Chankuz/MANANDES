@@ -24,6 +24,7 @@ Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtim
 6. **Heat** is 0..100 for the whole level.
 7. **Reaction rules are data** (`rules.json`): `trigger` + `when` (tag queries on source/target, distance, awareness, fromBehind) → `then` (list of `Effect`). Higher `priority` runs first; `nullify` cancels lower-priority rules for the same pair (e.g. bees vs shield).
    **Dedupe (decided 2026-12-04, answers K-to-E-rules-decoy-animals):** within one step, if several rules would apply the same effect `kind` to the same entity, apply it once — highest `priority` wins, ties go to the rule listed first in `rules.json`.
+   **Tool range (decided 2026-12-04, from C-03):** `ToolDef.range` is Manhattan distance from the player. Which tiles are valid targets is decided by the engine only: E exports `toolTargets(state, slot, pack): Vec2[]` from `src/core/index.ts` (E-05), and the client highlights exactly that list.
 8. **Tags** are a closed list (`TAGS` in types.ts): tool tags, enemy traits, and identity tags such as `guard`, `canine`, `chicken`. New tag = contracts change.
 9. **Rooms** are ASCII; default legend in `schema.ts` (`#` wall, `.` floor, `+` door, `<` entry, `>` exit, `V` vault, `P` player, `$` loot, `g` mallGuard, `c` cctvCamera, `k` counterClerk). A template may add chars via `legend`.
 10. **Countermeasures** are the 6 fixed ids in `COUNTERMEASURE_IDS`; each one declares which `ProfileFeature` it counters and its effects on room generation.
