@@ -14,7 +14,7 @@ export class Hud {
     const { width, height } = scene.scale;
     this.status = scene.add.text(6, 6, '', { ...FONT, color: '#e0e1dd' });
     scene.add
-      .text(width / 2, height - 6, 'click / WASD move · SPACE end turn · R restart', { ...FONT, color: '#6c7393' })
+      .text(width / 2, height - 6, 'click / WASD move · 1-3 tool · SPACE end turn · R restart', { ...FONT, color: '#6c7393' })
       .setOrigin(0.5, 1);
     this.toastText = scene.add
       .text(width / 2, height - 20, '', { ...FONT, color: '#ff8fa3', backgroundColor: '#0b0b1a', padding: { x: 3, y: 2 } })
