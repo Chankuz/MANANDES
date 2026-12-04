@@ -60,7 +60,7 @@ Order within each owner is top-down. Contracts are v1 (`lootValue`, `greedThresh
 | C-06 | Campaign flow: load save → choose countermeasures (city) → heist → fold result + update bandit + save → summary screen (debt, dossier entry, headline) → next heist; judge mode: "load sample dossier" ×3 on the title screen; grace-mode toggle | C | doing | Y-04, E-08 | e2e: play to won/lost, summary shows debt change + headline; judge sample changes the chosen countermeasures |
 | K-09 | Second batch of UI keys from C-04 in `docs/handoff/C-to-K-ui-keys.md` (`ui.heavyLoad`, `ui.lootGain`, `ui.endStats`, `ui.endRetry`, + `ui.hudStatus` placeholders) | K | done | — | `validate:content` passes; handoff renamed to `done-` again |
 | C-07 | Reconcile HUD with K-09: one status line using `ui.hudStatus` (`{maxMoves}`, `{load}`, `{loot}` filled), drop the `ui.hudLoad` second line, remove fallbacks for keys K-09 added; trim `C-to-K-ui-keys-2.md` to keys still missing (`ui.toolNoTargets`) | C | done | — | no fallback used except listed missing keys; e2e passes; screenshot |
-| K-10 | UI keys in `docs/handoff/C-to-K-ui-keys-2.md`: `ui.toolNoTargets`, `ui.heatLabel`, `ui.toastSpotted`, `ui.toastAlarm` | K | doing | — | `validate:content` passes; handoff renamed `done-` |
+| K-10 | UI keys in `docs/handoff/C-to-K-ui-keys-2.md`: `ui.toolNoTargets`, `ui.heatLabel`, `ui.toastSpotted`, `ui.toastAlarm` | K | done | — | `validate:content` passes; handoff renamed `done-` |
 | Q-03 | Bot invariants for catching/greed/win (hearts never < 0, phase transitions valid); sneaky + chaotic bots once tools exist | Q | done | E-05 | `npm run bot -- --seeds 100 --all-rooms` 0 errors, deterministic |
 
 ## Bugs (QA files them here, tagged with the owner)
