@@ -1,19 +1,21 @@
 /**
- * npm run bot -- --seeds N [--turns T] [--bot greedy-walker] [--all-rooms] [--verbose]
+ * npm run bot -- --seeds N [--turns T] [--bot <name>] [--all-rooms] [--verbose]
  *
- * Plays seeds 1..N headless (pure engine, no Phaser), prints a summary table, and exits 1 if any
- * seed threw. The batch is run twice and must produce identical results (determinism check).
+ * Plays seeds 1..N headless (pure engine, no Phaser) with every bot (or only --bot <name>),
+ * prints a per-bot summary, and exits 1 if any seed threw or broke an invariant. Each batch is
+ * run twice and must produce identical results (determinism check).
  *
- * --all-rooms  every room in the pack becomes a branch floor-0 start room, so seeds cover all of
- *              them (the real pack only has one 'start' room today).
+ * --all-rooms  every room in the pack becomes a branch floor-0 start room, so seeds cover all of them.
  */
 import { loadContentPack } from '../../src/content';
 import { validateContentPack } from '../../src/content/schema';
 import type { ContentPack } from '../../src/core/types';
+import { chaotic } from './policies/chaotic';
 import { greedyWalker } from './policies/greedyWalker';
+import { sneaky } from './policies/sneaky';
 import { DEFAULT_RUN_OPTIONS, runBatch, type BotPolicy, type SeedResult } from './runner';
 
-const BOTS: Record<string, BotPolicy> = { [greedyWalker.name]: greedyWalker };
+const BOTS: BotPolicy[] = [greedyWalker, sneaky, chaotic];
 
 function argValue(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
@@ -35,27 +37,45 @@ function allRoomsPack(base: ContentPack): ContentPack {
   return validateContentPack({ ...base, rooms });
 }
 
-function summarise(results: SeedResult[]) {
-  const n = results.length || 1;
-  const avg = (f: (r: SeedResult) => number) => results.reduce((s, r) => s + f(r), 0) / n;
+const pct = (n: number, d: number) => `${((n / (d || 1)) * 100).toFixed(0)}%`;
+const avg = (rs: SeedResult[], f: (r: SeedResult) => number) => Number((rs.reduce((s, r) => s + f(r), 0) / (rs.length || 1)).toFixed(2));
+const totalUses = (r: SeedResult) => Object.values(r.toolUses).reduce((a, b) => a + b, 0);
+
+function summaryRow(results: SeedResult[], deterministic: boolean) {
+  const n = results.length;
+  const count = (o: SeedResult['outcome']) => results.filter((r) => r.outcome === o).length;
   return {
-    runs: results.length,
-    errors: results.filter((r) => r.end === 'error'),
-    exitRate: results.filter((r) => r.exitReached).length / n,
-    avgTurns: avg((r) => r.turns),
-    avgSteps: avg((r) => r.steps),
-    avgPickups: avg((r) => r.pickups),
-    avgLoot: avg((r) => r.lootValue),
+    runs: n,
+    errors: count('error'),
+    won: pct(count('won'), n),
+    lost: pct(count('lost'), n),
+    timeout: pct(count('timeout'), n),
+    'avg turns': avg(results, (r) => r.turns),
+    'avg loot': avg(results, (r) => r.lootValue),
+    'avg hearts': avg(results, (r) => r.hearts),
+    'tools/run': avg(results, totalUses),
+    deterministic: deterministic ? 'yes' : 'NO',
   };
+}
+
+/** Uses per run of each tool, over the runs that carried it. */
+function toolRow(results: SeedResult[]): Record<string, number> {
+  const ids = [...new Set(results.flatMap((r) => r.loadout))].sort();
+  return Object.fromEntries(
+    ids.map((id) => {
+      const carried = results.filter((r) => r.loadout.includes(id));
+      return [id, avg(carried, (r) => r.toolUses[id] ?? 0)];
+    }),
+  );
 }
 
 const args = process.argv.slice(2);
 const seeds = positiveInt(argValue(args, '--seeds'), 10, '--seeds');
 const maxTurns = positiveInt(argValue(args, '--turns'), DEFAULT_RUN_OPTIONS.maxTurns, '--turns');
-const botName = argValue(args, '--bot') ?? greedyWalker.name;
-const bot = BOTS[botName];
-if (!bot) {
-  console.error(`[bot] unknown bot '${botName}'. Known: ${Object.keys(BOTS).join(', ')}`);
+const botName = argValue(args, '--bot');
+const bots = botName ? BOTS.filter((b) => b.name === botName) : BOTS;
+if (bots.length === 0) {
+  console.error(`[bot] unknown bot '${botName}'. Known: ${BOTS.map((b) => b.name).join(', ')}`);
   process.exit(2);
 }
 const allRooms = args.includes('--all-rooms');
@@ -65,49 +85,50 @@ const pack = allRooms ? allRoomsPack(loadContentPack()) : loadContentPack();
 const seedList = Array.from({ length: seeds }, (_, i) => i + 1);
 const runOpts = { ...DEFAULT_RUN_OPTIONS, maxTurns };
 
+const summary: Record<string, ReturnType<typeof summaryRow>> = {};
+const tools: Record<string, Record<string, number>> = {};
+let failed = false;
 const t0 = performance.now();
-const first = runBatch(pack, seedList, bot, runOpts);
-const second = runBatch(pack, seedList, bot, runOpts);
-const ms = performance.now() - t0;
 
-const mismatches = first.filter((r, i) => JSON.stringify(r) !== JSON.stringify(second[i]));
-const s = summarise(first);
+for (const bot of bots) {
+  const first = runBatch(pack, seedList, bot, runOpts);
+  const second = runBatch(pack, seedList, bot, runOpts);
+  const mismatches = first.filter((r, i) => JSON.stringify(r) !== JSON.stringify(second[i]));
+  summary[bot.name] = summaryRow(first, mismatches.length === 0);
+  if (first.some((r) => r.loadout.length > 0 && Object.keys(r.toolUses).length > 0)) tools[bot.name] = toolRow(first);
 
-if (verbose) {
-  console.table(
-    first.map((r) => ({
-      seed: r.seed,
-      end: r.end,
-      turns: r.turns,
-      steps: r.steps,
-      pickups: r.pickups,
-      loot: r.lootValue,
-      pos: r.finalPos ? `${r.finalPos.x},${r.finalPos.y}` : '-',
-      hash: r.stateHash,
-    })),
-  );
+  if (verbose) {
+    console.log(`[bot] ${bot.name}`);
+    console.table(
+      first.map((r) => ({
+        seed: r.seed,
+        outcome: r.outcome,
+        turns: r.turns,
+        loot: r.lootValue,
+        hearts: r.hearts,
+        tools: totalUses(r),
+        pos: r.finalPos ? `${r.finalPos.x},${r.finalPos.y}` : '-',
+        hash: r.stateHash,
+      })),
+    );
+  }
+  for (const r of first.filter((x) => x.outcome === 'error')) {
+    console.error(`[bot] ${bot.name} seed ${r.seed} (loadout ${r.loadout.join(',')}): ${r.error}`);
+  }
+  for (const r of mismatches) {
+    console.error(`[bot] ${bot.name} seed ${r.seed} not deterministic: ${JSON.stringify(r)} vs ${JSON.stringify(second[r.seed - 1])}`);
+  }
+  if (first.some((r) => r.outcome === 'error') || mismatches.length > 0) failed = true;
 }
 
 console.log(
-  `[bot] ${bot.name} · seeds 1..${seeds} · max ${maxTurns} turns · ${allRooms ? 'all rooms as start' : 'real pack'} · ` +
-    `${ms.toFixed(0)} ms (2 passes)`,
+  `[bot] seeds 1..${seeds} · max ${maxTurns} turns · ${allRooms ? 'all rooms as start' : 'real pack'} · ` +
+    `${(performance.now() - t0).toFixed(0)} ms (2 passes per bot)`,
 );
-console.table({
-  summary: {
-    runs: s.runs,
-    errors: s.errors.length,
-    'exit reached': `${(s.exitRate * 100).toFixed(0)}%`,
-    'avg turns': Number(s.avgTurns.toFixed(2)),
-    'avg steps': Number(s.avgSteps.toFixed(2)),
-    'avg pickups': Number(s.avgPickups.toFixed(2)),
-    'avg loot': Number(s.avgLoot.toFixed(1)),
-    deterministic: mismatches.length === 0 ? 'yes' : `NO (${mismatches.length} differ)`,
-  },
-});
-
-for (const r of s.errors) console.error(`[bot] seed ${r.seed} threw: ${r.error}`);
-for (const r of mismatches) {
-  console.error(`[bot] seed ${r.seed} not deterministic: ${JSON.stringify(r)} vs ${JSON.stringify(second[r.seed - 1])}`);
+console.table(summary);
+if (Object.keys(tools).length) {
+  console.log('[bot] uses per run of each tool (runs that carried it)');
+  console.table(tools);
 }
 
-if (s.errors.length > 0 || mismatches.length > 0) process.exit(1);
+if (failed) process.exit(1);
