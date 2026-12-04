@@ -1,4 +1,4 @@
-# CONTRACTS — v1 (2026-12-04)
+# CONTRACTS — v2 (2026-12-05)
 
 Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtime validation of content JSON). This page explains them. **Only the Lead edits these.** Need a change → `docs/handoff/<you>-to-L-contracts-<topic>.md`; the Lead bumps `CONTRACTS_VERSION` and notes it in `docs/LOG.md`.
 
@@ -52,3 +52,4 @@ For K and E to agree on. All 8 are now in `rules.json` (11 RuleDefs; see `docs/h
 ## Change log
 - **v0 (2026-12-04)** — initial contracts (Lead, Phase 0).
 - **v1 (2026-12-04)** — `DistrictDef.lootValue {min,max}` (each `$` rolled with the seeded RNG) and `DistrictDef.greedThresholds` (ascending; steps/turn = max(1, 3 − thresholds reached)); answers `E-to-L-contracts-loot`. `Entity.lifetime?` for temporary spawns (chickens, bees, decoys). Branch district: loot 80–150, thresholds [300, 600].
+- **v2 (2026-12-05)** — answers `E-to-L-contracts-favourite-route`: `HeistOptions.favoriteRoutes?: string[]` (format `"f<floor>r<room>:<left|middle|right>"`, same as `HeistStats.routeChoices`; Y derives it from `PlayerProfile.routeCounts`, C passes it in C-06). New tag `sensor` for motion-sensor tile effects (E switches from `sourceId`). Both additive.

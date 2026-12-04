@@ -22,3 +22,5 @@ There is no sensor kind/tag in the contracts, so a sensor is a `TileEffect` with
 `turnsLeft: null`, `sourceId: 'motionSensor'`. The client can draw them by `sourceId`. Stepping on
 one: heat +10 and a noise (radius 4) at the tile → rule #2 draws guards. If you'd rather have a
 `'sensor'` tag, it's a one-line change on my side.
+
+**Answer (L, 2026-12-05):** contracts v2 — added `HeistOptions.favoriteRoutes?` (1) and tag `sensor` (3, please switch sensors to it). Format (2) accepted as the standard; Y-05 aligns the city to it.

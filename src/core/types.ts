@@ -1,7 +1,7 @@
 /**
  * Barn to Bank — shared contracts.
  *
- * CONTRACTS_VERSION 1 (2026-12-04). Owned by the Lead. Other agents: do NOT edit.
+ * CONTRACTS_VERSION 2 (2026-12-05). Owned by the Lead. Other agents: do NOT edit.
  * Need a change? Write docs/handoff/<you>-to-L-contracts-<topic>.md.
  * Human-readable explanation: docs/CONTRACTS.md.
  *
@@ -10,7 +10,7 @@
  * - Everything serialisable (plain JSON) so GameState can be cloned, saved and replayed.
  */
 
-export const CONTRACTS_VERSION = 1;
+export const CONTRACTS_VERSION = 2;
 
 // ─── Basics ──────────────────────────────────────────────────────────────────
 
@@ -64,6 +64,8 @@ export const TAGS = [
   'bee',
   'scarecrow',
   'player',
+  // map features (v2)
+  'sensor',
 ] as const;
 export type Tag = (typeof TAGS)[number];
 
@@ -251,6 +253,11 @@ export interface HeistOptions {
   countermeasures: CountermeasureId[];
   /** "ผ่อนผัน" assist: 4 hearts instead of 3 */
   graceMode?: boolean;
+  /**
+   * v2: the city's favourite choice per decision point, same format as HeistStats.routeChoices
+   * ("f<floor>r<room>:<left|middle|right>"). Used by addEnemies placement 'favoriteRoute'.
+   */
+  favoriteRoutes?: string[];
 }
 
 /**
@@ -485,7 +492,7 @@ export interface ContentPack {
 export interface HeistStats {
   turns: number;
   roomsEntered: number;
-  /** room entry choices, e.g. "f0:left" — feeds favourite route */
+  /** one per room, "f<floor>r<room>:<left|middle|right>" (v2 format) — feeds favourite route */
   routeChoices: string[];
   toolUses: Record<string, number>;
   tagUses: Partial<Record<Tag, number>>;
