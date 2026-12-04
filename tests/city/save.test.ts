@@ -25,7 +25,7 @@ function playedSave(): SaveFile {
   const s = defaultSave(42);
   s.farmDebt = 4321;
   s.profile.heists = 2;
-  s.profile.routeCounts = { 'f0:left': 2 };
+  s.profile.routeCounts = { 'f0r0:left': 2 };
   s.profile.tagCounts = { animal: 3, noise: 1 };
   s.bandit.animalSpeakers = { alpha: 3, beta: 1 };
   s.dossier.push({ heist: 1, countermeasures: ['animalSpeakers', 'extraRiot'], headlineKey: 'headlines.a', lineKeys: [] });
