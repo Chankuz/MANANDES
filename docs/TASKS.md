@@ -15,12 +15,19 @@ Status: `todo` → `doing` → `review` → `done` · Current tier: **Tier 0** �
 | E-02 | One guard: patrol + intent shown before moving | E | todo | E-01 | test: over 100 seeds the guard's executed move equals its announced intent every turn |
 | C-01 | Phaser config 640×360, pixelArt, integer scaling on resize | C | doing | L-01 | grid visible, not blurry; resizing the window stays crisp (screenshot in PR/LOG) |
 | C-02 | Draw grid, click/WASD to move, show intent arrows (placeholder rectangles) | C | todo | E-02, C-01 | playable: walk one turn, the guard moves along its arrow |
-| K-01 | Sample data: mall guard, scarecrow, chickens + 3 ASCII rooms | K | doing | L-02 | `npm run validate:content` passes |
+| K-01 | Sample data: mall guard, scarecrow, chickens + 3 ASCII rooms | K | done | L-02 | `npm run validate:content` passes |
 | Q-01 | Headless runner + first bot + Playwright smoke test (replace stubs in `tools/bot/run.ts`, `tests/e2e/run.ts`) | Q | todo | E-02 | bot finishes a small run on 50 seeds; smoke test fails on any console error and passes on main |
 | A-01 | Script comparing FLUX.2 klein 4B vs Z-Image Turbo with one prompt set | A | todo | — (machine idle) | 5 images per model + rows in ASSETS.md |
+| A-02 | Placeholder-quality sprites for keys already in content: `enemy-mall-guard`, `animal-chicken`, `icon-chickens`, `decoy-scarecrow`, `icon-scarecrow` (32 px, palette-checked) | A | todo | A-01 | files in `public/assets/` named by key + rows in ASSETS.md |
 | H-01 | **Human:** download backup model weights + note sources | human | todo | — | files on disk + links in ASSETS.md |
 | H-02 | **Human:** ask Discord (must AI be in-game? reuse old code? scoring weights?) | human | todo | — | answers noted (or "no answer yet") in docs/LOG.md |
 | H-03 | **Human:** Event Hub profile + create solo team | human | todo | — | checklist ticked |
+
+## Backlog — week 2 (not started; Lead will split into tasks on 11 Dec)
+
+- E: reaction-rule engine reading `rules.json` — core rule #1 (animal → decoy lure) is not in data yet (K-01 note); K adds the remaining 7 RuleDefs alongside.
+- E: `spawnDecoy` (scarecrow) + `spawnAnimals` (chickens) tool effects.
+- K: `cctvCamera` + `counterClerk` enemy defs so rooms can use the `c` / `k` legend chars.
 
 ## Bugs (QA files them here, tagged with the owner)
 
