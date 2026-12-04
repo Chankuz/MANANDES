@@ -43,3 +43,10 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `beesBounceOffShields` (rule #6) — nullify, priority 100; bees vs `shield`/`flying`.
 - `heavySlidesOnMud` (rule #7) — onEnterTile slippery + heavy → slide 20 (stops at the first blocker). Uses onEnterTile, not the sketch's onPush, because onPush can't see the mud.
 - `rakeFromBehind` / `rakeFacing` / `rakeAwareGuard` (rule #8) — knockout vs 2 non-overlapping fail cases (lose a heart + bark `barks.rakeFail`). Raking non-guards matches nothing.
+
+## Text pools and `when` tags (K-08)
+Counts: headlines 31, dossier 24, barks 42, bankLetters 6. A line with no `when` is generic (fits anywhere in its pool). Pickers choose among lines whose `when` tags all match.
+- `headlines` — heist outcome `escaped` | `caught` | `abandoned` (= `HeistResult.outcome`); profile feature `routeRepeat` | `stealth` | `animalUse` | `terrainUse` | `blindSpots` | `loudGreedy`; `cm:<countermeasureId>` for the news the day a countermeasure lands.
+- `dossier` — `cm:<countermeasureId>` (3 per countermeasure, including its `dossierLineKey`); no `when` = generic suspect notes.
+- `barks` — `heistStart`, `spotted`, `caught`, `lootTaken`, `greedy`, `toolUsed:<toolId>` (all 7 tools), `takedown`, `rakeFail`, `lowHeart`, `escaped`, `lost`.
+- `bankLetters` — `foreclosure` letter has no tag (the intro); `debtUpdate` (`{debt}`), `paymentReceived` (`{paid}`), `debtHalf`, `countermeasureAdded`, `debtCleared`. Placeholders use `{name}`, filled by `t(pack, key, vars)`.
