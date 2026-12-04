@@ -1,11 +1,13 @@
 {
   "ui": [
-    { "key": "ui.toolChickensDesc", "text": "Release 3 chickens. They wander, cluck, and guards go check." }
+    { "key": "ui.toolChickensDesc", "text": "Release 3 chickens. They wander, cluck, and guards go check." },
+    { "key": "ui.toolScarecrowDesc", "text": "Plant a scarecrow. Any guard who spots it stares it down for 3 turns. The scarecrow always wins." }
   ],
   "names": [
     { "key": "names.districtBranch", "text": "Market Street Branch" },
     { "key": "names.mallGuard", "text": "Mall Guard" },
     { "key": "names.chickens", "text": "Chickens" },
+    { "key": "names.scarecrow", "text": "Scarecrow" },
     { "key": "names.cmAnimalSpeakers", "text": "Animal-Repellent Speakers" }
   ],
   "headlines": [
