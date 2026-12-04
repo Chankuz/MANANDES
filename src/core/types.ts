@@ -1,7 +1,7 @@
 /**
  * Barn to Bank — shared contracts.
  *
- * CONTRACTS_VERSION 2 (2026-12-05). Owned by the Lead. Other agents: do NOT edit.
+ * CONTRACTS_VERSION 3 (2026-12-05). Owned by the Lead. Other agents: do NOT edit.
  * Need a change? Write docs/handoff/<you>-to-L-contracts-<topic>.md.
  * Human-readable explanation: docs/CONTRACTS.md.
  *
@@ -10,7 +10,7 @@
  * - Everything serialisable (plain JSON) so GameState can be cloned, saved and replayed.
  */
 
-export const CONTRACTS_VERSION = 2;
+export const CONTRACTS_VERSION = 3;
 
 // ─── Basics ──────────────────────────────────────────────────────────────────
 
@@ -231,6 +231,8 @@ export type GameEvent =
   | { kind: 'ruleFired'; ruleId: string; sourceId?: string; targetId?: string }
   | { kind: 'statusAdded'; entityId: string; status: Status }
   | { kind: 'tileEffectAdded'; effect: TileEffect }
+  /** v3: a tile effect disappeared (mud mopped, scent aged out, expiry) */
+  | { kind: 'tileEffectRemoved'; pos: Vec2; sourceId?: string }
   | { kind: 'heatChanged'; from: number; to: number }
   | { kind: 'caught'; byId: string; heartsLeft: number }
   | { kind: 'lootTaken'; entityId: string; value: number }

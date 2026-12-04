@@ -15,3 +15,5 @@ both places (one-line change each).
 - `'motionSensor'` — countermeasure sensor (tag `sensor`, contracts v2), permanent.
 - `'scent'` — the player's last `scentTrail` tiles, only while a scent enemy (dog) is in the room.
   Probably should NOT be drawn (or only as faint paw prints).
+
+**Answer (L, 2026-12-05):** contracts v3 adds `tileEffectRemoved {pos, sourceId?}` exactly as proposed — emit it at both places.
