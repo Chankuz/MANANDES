@@ -9,5 +9,85 @@
     "speed": 2,
     "heatOnSpot": 10,
     "spriteKey": "enemy-mall-guard"
+  },
+  {
+    "id": "cctvCamera",
+    "nameKey": "names.cctvCamera",
+    "tags": ["camera"],
+    "behaviour": "rotate",
+    "sightRange": 4,
+    "hearingRange": 0,
+    "speed": 0,
+    "heatOnSpot": 15,
+    "params": { "rotateEvery": 2 },
+    "spriteKey": "enemy-cctv-camera"
+  },
+  {
+    "id": "policeDog",
+    "nameKey": "names.policeDog",
+    "tags": ["canine"],
+    "behaviour": "scent",
+    "sightRange": 0,
+    "hearingRange": 3,
+    "speed": 2,
+    "heatOnSpot": 10,
+    "params": { "scentTrail": 4 },
+    "spriteKey": "enemy-police-dog"
+  },
+  {
+    "id": "counterClerk",
+    "nameKey": "names.counterClerk",
+    "tags": ["staff"],
+    "behaviour": "stationaryAlarm",
+    "sightRange": 3,
+    "hearingRange": 2,
+    "speed": 0,
+    "heatOnSpot": 25,
+    "spriteKey": "enemy-counter-clerk"
+  },
+  {
+    "id": "patrolDrone",
+    "nameKey": "names.patrolDrone",
+    "tags": ["flying"],
+    "behaviour": "fly",
+    "sightRange": 3,
+    "hearingRange": 0,
+    "speed": 3,
+    "heatOnSpot": 15,
+    "spriteKey": "enemy-patrol-drone"
+  },
+  {
+    "id": "riotCop",
+    "nameKey": "names.riotCop",
+    "tags": ["guard", "shield"],
+    "behaviour": "patrol",
+    "sightRange": 3,
+    "hearingRange": 3,
+    "speed": 1,
+    "heatOnSpot": 10,
+    "spriteKey": "enemy-riot-cop"
+  },
+  {
+    "id": "cleanerBot",
+    "nameKey": "names.cleanerBot",
+    "tags": ["cleaner"],
+    "behaviour": "cleaner",
+    "sightRange": 2,
+    "hearingRange": 5,
+    "speed": 2,
+    "heatOnSpot": 5,
+    "spriteKey": "enemy-cleaner-bot"
+  },
+  {
+    "id": "laserGate",
+    "nameKey": "names.laserGate",
+    "tags": ["laser"],
+    "behaviour": "cycle",
+    "sightRange": 0,
+    "hearingRange": 0,
+    "speed": 0,
+    "heatOnSpot": 20,
+    "params": { "cycleOn": 2, "cycleOff": 2 },
+    "spriteKey": "enemy-laser-gate"
   }
 ]

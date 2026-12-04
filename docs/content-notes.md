@@ -3,6 +3,13 @@
 One line per content entry: what it is and what it counters. Owner: Content agent (K).
 
 - `mallGuard` — patrolling guard, 3-tile sight cone. Countered by noise/decoy lures, rake from behind.
+- `cctvCamera` — fixed, turns every 2 turns (`params.rotateEvery`), 4-tile cone, +15 heat on spot. Countered by a hay bale in front of the lens (rule #4).
+- `policeDog` — no sight; follows the last 4 tiles you walked (`params.scentTrail`), hears 3. Countered by chickens (rule #5).
+- `counterClerk` — never moves; if it sees you it hits the alarm (+25 heat). Countered by staying out of sight or a decoy.
+- `patrolDrone` — flies over obstacles, speed 3, 3-tile sight. Immune to bees (rule #6); dodge it or block sight.
+- `riotCop` — guard with a shield, slow (speed 1). Bees do nothing (rule #6); rake from behind or slide it on mud.
+- `cleanerBot` — cleans mud and removes hay bales; poor sight (2) but good hearing (5). Countered by a far noise lure (cow bell).
+- `laserGate` — on 2 turns / off 2 turns (`params.cycleOn`/`cycleOff`), +20 heat if crossed while on. Countered by timing.
 - `chickens` — 3 wandering noisy chickens. Draw guards (rule `noiseDrawsGuards`); dogs chase them.
 - `scarecrow` — placed decoy (range 2, 2 uses); enemies that see it go to it for 3 turns (`params.turns`). Counters guards blocking a route and counter clerks; animals rush it (core rule #1, not yet in rules.json).
 - `lobbySimple` (room, start/tutorial, 11×7) — one guard patrols an open row; straight walk P→exit, 2 loot off the path. Teaches intent reading.

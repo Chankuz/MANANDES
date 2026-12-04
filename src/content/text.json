@@ -6,6 +6,13 @@
   "names": [
     { "key": "names.districtBranch", "text": "Market Street Branch" },
     { "key": "names.mallGuard", "text": "Mall Guard" },
+    { "key": "names.cctvCamera", "text": "Security Camera" },
+    { "key": "names.policeDog", "text": "Police Dog" },
+    { "key": "names.counterClerk", "text": "Counter Clerk" },
+    { "key": "names.patrolDrone", "text": "Patrol Drone" },
+    { "key": "names.riotCop", "text": "Riot Cop" },
+    { "key": "names.cleanerBot", "text": "Cleaner Bot" },
+    { "key": "names.laserGate", "text": "Laser Gate" },
     { "key": "names.chickens", "text": "Chickens" },
     { "key": "names.scarecrow", "text": "Scarecrow" },
     { "key": "names.cmAnimalSpeakers", "text": "Animal-Repellent Speakers" }
