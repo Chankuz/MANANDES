@@ -6,12 +6,7 @@ import type { ContentPack, TextPool } from '../core/types';
  * entry once the Content agent adds it.
  */
 const PENDING_UI_TEXT: Record<string, string> = {
-  'ui.hudLoad': 'LOOT {loot}  ·  {steps} steps/turn{load}',
-  'ui.heavyLoad': ' (heavy load)',
   'ui.toolNoTargets': 'No free tile in range for that.',
-  'ui.lootGain': '+{n}',
-  'ui.endStats': 'Loot: {loot}   ·   Turns: {turns}',
-  'ui.endRetry': 'R  try again',
 };
 
 /** Replaces `{name}` placeholders; unknown names are left as-is so gaps stay visible. */
