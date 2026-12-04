@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
-import type { EntityKind, Grid, TileKind, Vec2 } from '../core/types';
+import type { Grid, TileKind, Vec2 } from '../core/types';
 
-/** Placeholder rendering: tiles and entities as coloured rectangles. */
+/** Placeholder rendering: the tile grid and tile-space helpers. Entities live in ./entities. */
 export const TILE_SIZE = 16;
 
 export const TILE_COLORS: Record<TileKind, number> = {
@@ -15,41 +15,6 @@ export const TILE_COLORS: Record<TileKind, number> = {
 
 /** Darker 1px edge on the top/left of every non-wall tile so the grid reads. */
 const GRID_LINE_COLOR = 0x2b2f44;
-
-export type MarkerKind = 'player' | 'enemy' | 'loot' | 'object' | 'animal';
-
-export const MARKER_COLORS: Record<MarkerKind, number> = {
-  player: 0x4cc9f0,
-  enemy: 0xe63946,
-  loot: 0xffd166,
-  object: 0xbdbdbd,
-  animal: 0xf4f1de,
-};
-
-/**
- * Marker size per kind (px, square, centred in the tile). Even sizes keep it pixel-aligned.
- * Enemies are larger than the player so a guard standing on the player shows as a red ring.
- */
-const MARKER_SIZE: Record<MarkerKind, number> = {
-  player: 10,
-  enemy: 14,
-  loot: 6,
-  object: 8,
-  animal: 6,
-};
-
-/** Draw order, back to front. */
-export const MARKER_ORDER: MarkerKind[] = ['loot', 'object', 'animal', 'enemy', 'player'];
-
-export function markerKindOf(kind: EntityKind): MarkerKind {
-  return kind;
-}
-
-export interface Marker {
-  kind: MarkerKind;
-  /** tile coords; may be fractional while tweening */
-  pos: Vec2;
-}
 
 /** Top-left pixel (integer) that centres a grid of the given size inside the view. */
 export function centeredOrigin(grid: Pick<Grid, 'width' | 'height'>, viewW: number, viewH: number): Vec2 {
@@ -84,18 +49,6 @@ export function drawGrid(g: Phaser.GameObjects.Graphics, grid: Grid, origin: Vec
       }
     }
   }
-}
-
-export function drawMarker(g: Phaser.GameObjects.Graphics, marker: Marker, origin: Vec2): void {
-  const size = MARKER_SIZE[marker.kind];
-  const inset = (TILE_SIZE - size) / 2;
-  g.fillStyle(MARKER_COLORS[marker.kind]);
-  g.fillRect(
-    Math.round(origin.x + marker.pos.x * TILE_SIZE + inset),
-    Math.round(origin.y + marker.pos.y * TILE_SIZE + inset),
-    size,
-    size,
-  );
 }
 
 /** Translucent inset square on a tile, e.g. the hover path preview. */

@@ -1,20 +1,19 @@
 import Phaser from 'phaser';
 import { loadContentPack } from '../content';
-import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo, toolTargets } from '../core';
-import type { Action, ContentPack, Dir, GameEvent, GameState, Vec2 } from '../core/types';
-import { drawPathArrow, intentPath } from '../render/intents';
+import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo, sightTiles, toolTargets } from '../core';
+import { DIRS, type Action, type ContentPack, type Dir, type GameEvent, type GameState, type Vec2 } from '../core/types';
 import {
-  centeredOrigin,
-  drawGrid,
-  drawMarker,
-  drawTileHighlight,
-  MARKER_COLORS,
-  MARKER_ORDER,
-  markerKindOf,
-  tileAtPixel,
-  tileCenter,
-  type MarkerKind,
-} from '../render/tiles';
+  drawAlarmFrame,
+  drawCone,
+  drawShown,
+  drawTileEffects,
+  PLAYER_COLOR,
+  shownOf,
+  statusGlyph,
+  type Shown,
+} from '../render/entities';
+import { drawPathArrow, drawTurnHint, intentPath } from '../render/intents';
+import { centeredOrigin, drawGrid, drawTileHighlight, tileAtPixel, tileCenter } from '../render/tiles';
 import { EndPanel } from '../ui/EndPanel';
 import { Hud } from '../ui/Hud';
 import { t } from '../ui/text';
@@ -23,6 +22,9 @@ import { LOADOUT_SLOTS, TOOL_COLOR, ToolBar } from '../ui/ToolBar';
 const STEP_MS = 90;
 /** Pause after a catch so the flash reads before the push-back. */
 const CAUGHT_PAUSE_MS = 280;
+/** Pause on 'spotted' and on a camera turn so the change reads before play continues. */
+const SPOTTED_PAUSE_MS = 220;
+const TURNED_PAUSE_MS = 120;
 const FLOAT_MS = 800;
 
 const KEY_DIRS: Record<string, Dir> = { KeyW: 'N', KeyD: 'E', KeyS: 'S', KeyA: 'W' };
@@ -34,8 +36,13 @@ function initialSeed(): number {
   return Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : Date.now() % 100_000;
 }
 
-/** Placeholder until the loadout screen exists: the Tier 0 tools in pack order, repeated to fill 3 slots. */
+/**
+ * Placeholder until the loadout screen exists: `?loadout=hayBale,mudBucket,rake` if every id is a
+ * known tool, else the Tier 0 tools in pack order, repeated to fill 3 slots.
+ */
 function defaultLoadout(pack: ContentPack): string[] {
+  const fromUrl = new URLSearchParams(window.location.search).get('loadout')?.split(',') ?? [];
+  if (fromUrl.length === LOADOUT_SLOTS && fromUrl.every((id) => pack.tools.some((t) => t.id === id))) return fromUrl;
   const ids = pack.tools.filter((t) => t.tier === 0).map((t) => t.id);
   return Array.from({ length: LOADOUT_SLOTS }, (_, i) => ids[i % ids.length]!);
 }
@@ -48,6 +55,7 @@ export class GameScene extends Phaser.Scene {
   private state!: GameState;
   private origin: Vec2 = { x: 0, y: 0 };
   private gridGfx!: Phaser.GameObjects.Graphics;
+  private effectsGfx!: Phaser.GameObjects.Graphics;
   private overlayGfx!: Phaser.GameObjects.Graphics;
   private entityGfx!: Phaser.GameObjects.Graphics;
   private hud!: Hud;
@@ -57,7 +65,9 @@ export class GameScene extends Phaser.Scene {
    * What is drawn: entity id → marker at tile coords (fractional while tweening). During playback it
    * still holds entities the new state already dropped (e.g. picked-up loot) until their 'removed' event.
    */
-  private readonly display = new Map<string, { kind: MarkerKind; pos: Vec2 }>();
+  private readonly display = new Map<string, Shown>();
+  /** Awareness/status glyph over each enemy, by entity id. */
+  private readonly glyphs = new Map<string, Phaser.GameObjects.Text>();
   private hoverTile: Vec2 | null = null;
   private hoverPath: Vec2[] | null = null;
   /** Loadout slot armed for targeting, or null when clicks move. */
@@ -75,6 +85,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.pack = loadContentPack();
     this.gridGfx = this.add.graphics();
+    this.effectsGfx = this.add.graphics();
     this.overlayGfx = this.add.graphics();
     this.entityGfx = this.add.graphics();
     this.hud = new Hud(this, this.pack);
@@ -153,7 +164,25 @@ export class GameScene extends Phaser.Scene {
     const player = this.state.entities[this.state.player.entityId];
     if (!dir || !player) return;
     const v = DIR_VEC[dir];
-    this.act({ kind: 'move', path: [{ x: player.pos.x + v.x, y: player.pos.y + v.y }] });
+    const to = { x: player.pos.x + v.x, y: player.pos.y + v.y };
+    // walking into a heavy object pushes it; the engine decides whether it can move
+    const heavy = this.objectAt(to)?.tags.includes('heavy');
+    this.act(heavy ? { kind: 'push', targetId: this.objectAt(to)!.id, dir } : { kind: 'move', path: [to] });
+  }
+
+  private objectAt(p: Vec2) {
+    return Object.values(this.state.entities).find((e) => e.kind === 'object' && samePos(e.pos, p));
+  }
+
+  /** Clicking an object next to the player pushes it away from the player. Returns true if handled. */
+  private tryPush(tile: Vec2): boolean {
+    const player = this.state.entities[this.state.player.entityId];
+    const obj = this.objectAt(tile);
+    if (!player || !obj) return false;
+    const dir = DIRS.find((d) => samePos({ x: player.pos.x + DIR_VEC[d].x, y: player.pos.y + DIR_VEC[d].y }, tile));
+    if (!dir) return false;
+    this.act({ kind: 'push', targetId: obj.id, dir });
+    return true;
   }
 
   /** Pressing the armed slot again (or Esc) disarms it. A slot the engine offers no target for won't arm. */
@@ -207,6 +236,7 @@ export class GameScene extends Phaser.Scene {
 
     const player = this.state.entities[this.state.player.entityId];
     if (player && samePos(player.pos, tile)) return;
+    if (this.tryPush(tile)) return;
     const path = pathTo(this.state, tile);
     if (path) this.act({ kind: 'move', path });
     else if (this.state.phase === 'player') {
@@ -225,12 +255,20 @@ export class GameScene extends Phaser.Scene {
   private act(action: Action): boolean {
     if (this.animating) return false;
     let events: GameEvent[];
+    // a clerk that announced 'alarm' presses it in this enemy phase; heat rising then is the alarm
+    const alarmArmed =
+      action.kind === 'endTurn' && Object.values(this.state.entities).some((e) => e.intent?.kind === 'alarm');
+    const heatBefore = this.state.heat;
     try {
       ({ state: this.state, events } = engine.step(this.state, action, this.pack));
     } catch (err) {
       if (!(err instanceof IllegalActionError)) throw err;
       this.hud.toast(checkAction(this.state, action, this.pack) ?? err.message);
       return false;
+    }
+    if (alarmArmed && this.state.heat > heatBefore) {
+      this.cameras.main.flash(220, 255, 23, 68);
+      this.hud.toast(t(this.pack, 'ui.toastAlarm'));
     }
     this.animate(events);
     return true;
@@ -241,9 +279,12 @@ export class GameScene extends Phaser.Scene {
    * everything to the new state and shows the end panel if the heist is over.
    */
   private animate(events: GameEvent[]): void {
+    // new entities appear at their 'spawned' event (from where they spawned); others jump in now
+    const spawnedNow = new Set(events.flatMap((e) => (e.kind === 'spawned' ? [e.entity.id] : [])));
     for (const e of Object.values(this.state.entities)) {
-      if (!this.display.has(e.id)) this.display.set(e.id, { kind: markerKindOf(e.kind), pos: { ...e.pos } });
+      if (!this.display.has(e.id) && !spawnedNow.has(e.id)) this.display.set(e.id, shownOf(e));
     }
+    this.drawTileEffects();
     const run = ++this.playback;
     const queue = [...events];
     this.animating = true;
@@ -268,6 +309,29 @@ export class GameScene extends Phaser.Scene {
         case 'removed':
           this.display.delete(ev.entityId);
           return next();
+        case 'spawned':
+          this.display.set(ev.entity.id, shownOf(ev.entity));
+          return next();
+        case 'turned':
+          if (!shown) return next();
+          shown.facing = ev.facing;
+          this.time.delayedCall(TURNED_PAUSE_MS, next);
+          return;
+        case 'awarenessChanged':
+          if (shown) shown.awareness = ev.to;
+          return next();
+        case 'statusAdded':
+          if (shown) shown.statuses.push(ev.status.kind);
+          return next();
+        case 'spotted':
+          this.cameras.main.flash(120, 255, 159, 28);
+          this.cameras.main.shake(120, 0.004);
+          this.hud.toast(t(this.pack, 'ui.toastSpotted'));
+          this.time.delayedCall(SPOTTED_PAUSE_MS, next);
+          return;
+        case 'heatChanged':
+          this.hud.setHeat(ev.to, ev.to > ev.from);
+          return next();
         case 'caught':
           this.cameras.main.flash(140, 230, 57, 70);
           this.cameras.main.shake(160, 0.006);
@@ -284,9 +348,8 @@ export class GameScene extends Phaser.Scene {
   private finishAnimation(): void {
     this.animating = false;
     this.display.clear();
-    for (const e of Object.values(this.state.entities)) {
-      this.display.set(e.id, { kind: markerKindOf(e.kind), pos: { ...e.pos } });
-    }
+    for (const e of Object.values(this.state.entities)) this.display.set(e.id, shownOf(e));
+    this.drawTileEffects();
     if (this.selectedSlot !== null && toolTargets(this.state, this.selectedSlot, this.pack).length === 0) {
       this.selectedSlot = null;
     }
@@ -325,12 +388,17 @@ export class GameScene extends Phaser.Scene {
   private drawOverlay(): void {
     const g = this.overlayGfx;
     g.clear();
-    for (const p of this.hoverPath ?? []) drawTileHighlight(g, p, this.origin, MARKER_COLORS.player, 0.35);
+    for (const p of this.hoverPath ?? []) drawTileHighlight(g, p, this.origin, PLAYER_COLOR, 0.35);
     if (this.animating) return;
+    const enemies = Object.values(this.state.entities).filter((e) => e.kind === 'enemy');
+    // cones straight from the engine (hay bales already cut them)
+    for (const e of enemies) drawCone(g, sightTiles(this.state, this.pack, e.id), this.origin, e.awareness ?? 'unaware');
     this.drawToolRange(g);
-    for (const e of Object.values(this.state.entities)) {
-      const path = e.kind === 'enemy' ? intentPath(e.intent) : null;
+    for (const e of enemies) {
+      const path = intentPath(e.intent);
       if (path) drawPathArrow(g, e.pos, path, this.origin);
+      if (e.intent?.kind === 'turn') drawTurnHint(g, e.pos, e.intent.facing, this.origin);
+      if (e.intent?.kind === 'alarm') drawAlarmFrame(g, e.pos, this.origin);
     }
   }
 
@@ -342,11 +410,45 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawTileEffects(): void {
+    this.effectsGfx.clear();
+    drawTileEffects(this.effectsGfx, this.state.tileEffects, this.origin);
+  }
+
   private drawEntities(): void {
     const g = this.entityGfx;
     g.clear();
-    for (const kind of MARKER_ORDER) {
-      for (const m of this.display.values()) if (m.kind === kind) drawMarker(g, m, this.origin);
+    const shown = [...this.display.entries()].sort(([, a], [, b]) => a.style.layer - b.style.layer);
+    for (const [, s] of shown) drawShown(g, s, this.origin);
+    this.drawGlyphs();
+  }
+
+  /** '?' / '!' (and stun / lure marks) above enemies, following their drawn position. */
+  private drawGlyphs(): void {
+    for (const [id, text] of this.glyphs) {
+      if (!this.display.has(id)) {
+        text.destroy();
+        this.glyphs.delete(id);
+      }
+    }
+    for (const [id, s] of this.display) {
+      if (!s.style.facing) continue;
+      const glyph = statusGlyph(s);
+      let text = this.glyphs.get(id);
+      if (!glyph) {
+        text?.setVisible(false);
+        continue;
+      }
+      if (!text) {
+        text = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '8px', fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(4);
+        this.glyphs.set(id, text);
+      }
+      const c = tileCenter(s.pos, this.origin);
+      text
+        .setText(glyph)
+        .setColor(glyph === '!' ? '#ff4d6d' : glyph === '?' ? '#ffb703' : '#e0e1dd')
+        .setPosition(Math.round(c.x), Math.round(c.y - 7))
+        .setVisible(true);
     }
   }
 }

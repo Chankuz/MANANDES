@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import type { Intent, Vec2 } from '../core/types';
+import { DIR_VEC } from '../core';
+import type { Dir, Intent, Vec2 } from '../core/types';
 import { tileCenter } from './tiles';
 
 export const INTENT_COLOR = 0xff9f1c;
@@ -50,4 +51,16 @@ export function drawPathArrow(
     a.x - dir.x * 3 - perp.x * 4,
     a.y - dir.y * 3 - perp.y * 4,
   );
+}
+
+/** Announced turn (cameras): an orange bar along the tile edge it will face next. */
+export function drawTurnHint(g: Phaser.GameObjects.Graphics, at: Vec2, facing: Dir, origin: Vec2, color = INTENT_COLOR): void {
+  const v = DIR_VEC[facing];
+  const c = tileCenter(at, origin);
+  g.fillStyle(color, 0.95);
+  if (v.x !== 0) g.fillRect(c.x + v.x * 7 - (v.x > 0 ? 1 : 0), c.y - 4, 1, 8);
+  else g.fillRect(c.x - 4, c.y + v.y * 7 - (v.y > 0 ? 1 : 0), 8, 1);
+  // and a short stub from the centre toward it
+  if (v.x !== 0) g.fillRect(Math.min(c.x, c.x + v.x * 7), c.y, 7, 1);
+  else g.fillRect(c.x, Math.min(c.y, c.y + v.y * 7), 1, 7);
 }
