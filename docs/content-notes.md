@@ -12,6 +12,11 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `laserGate` — on 2 turns / off 2 turns (`params.cycleOn`/`cycleOff`), +20 heat if crossed while on. Countered by timing.
 - `chickens` — 3 wandering noisy chickens. Draw guards (rule `noiseDrawsGuards`); dogs chase them.
 - `scarecrow` — placed decoy (range 2, 2 uses); enemies that see it go to it for 3 turns (`params.turns`). Counters guards blocking a route and counter clerks; animals rush it (core rule #1, not yet in rules.json).
+- `beehive` — thrown up to 4 tiles; bees chase the nearest enemy 3 turns and stun 1. Counters guards, clerks, dogs; useless vs `riotCop`/`patrolDrone` (rule #6). Bees also swarm a scarecrow (rule #1).
+- `hayBale` — placed adjacent; blocks sight and can be pushed. Counters `cctvCamera` (rule #4); slides over mud (rule #7). `cleanerBot` removes it.
+- `mudBucket` — 3 slippery tiles within 2; walkers slide 2 more, collisions stun both (rule #3). Counters `riotCop`, chasers; `cleanerBot` cleans it.
+- `rake` — adjacent melee, no tags. Knocks out an unaware `guard` from behind (rule #8); facing = lose a heart.
+- `cowBell` — noise lure up to 6 tiles away, weak (radius 3), 5 uses (design: reusable). Counters `cleanerBot`, pulls guards off a route.
 - `lobbySimple` (room, start/tutorial, 11×7) — one guard patrols an open row; straight walk P→exit, 2 loot off the path. Teaches intent reading.
 - `tellerHall` (room, normal, 17×9) — wall with a door splits the hall; 2 guards (one per half), loot in the 4 corners. Rewards lures that pull a guard off the door.
 - `depositBoxes` (room, normal, 19×11) — enter bottom, exit top via a 1-wide corridor a guard patrols; box blocks give cover. Counters rushing the exit; wants a decoy or noise to clear the corridor.

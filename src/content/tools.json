@@ -24,5 +24,66 @@
     "tier": 0,
     "iconKey": "icon-scarecrow",
     "spriteKey": "decoy-scarecrow"
+  },
+  {
+    "id": "beehive",
+    "nameKey": "names.beehive",
+    "descKey": "ui.toolBeehiveDesc",
+    "tags": ["bee", "animal"],
+    "effect": "throwHive",
+    "uses": 2,
+    "range": 4,
+    "params": { "turns": 3, "stunTurns": 1 },
+    "tier": 0,
+    "iconKey": "icon-beehive",
+    "spriteKey": "animal-bees"
+  },
+  {
+    "id": "hayBale",
+    "nameKey": "names.hayBale",
+    "descKey": "ui.toolHayBaleDesc",
+    "tags": ["sightBlock", "heavy"],
+    "effect": "placeBlock",
+    "uses": 2,
+    "range": 1,
+    "tier": 0,
+    "iconKey": "icon-hay-bale",
+    "spriteKey": "prop-hay-bale"
+  },
+  {
+    "id": "mudBucket",
+    "nameKey": "names.mudBucket",
+    "descKey": "ui.toolMudBucketDesc",
+    "tags": ["slippery"],
+    "effect": "spillSlippery",
+    "uses": 2,
+    "range": 2,
+    "params": { "tiles": 3, "slideTiles": 2 },
+    "tier": 0,
+    "iconKey": "icon-mud-bucket",
+    "spriteKey": "tile-mud"
+  },
+  {
+    "id": "rake",
+    "nameKey": "names.rake",
+    "descKey": "ui.toolRakeDesc",
+    "tags": [],
+    "effect": "melee",
+    "uses": 2,
+    "range": 1,
+    "tier": 0,
+    "iconKey": "icon-rake"
+  },
+  {
+    "id": "cowBell",
+    "nameKey": "names.cowBell",
+    "descKey": "ui.toolCowBellDesc",
+    "tags": ["noise"],
+    "effect": "noiseLure",
+    "uses": 5,
+    "range": 6,
+    "params": { "noiseRadius": 3 },
+    "tier": 0,
+    "iconKey": "icon-cow-bell"
   }
 ]
