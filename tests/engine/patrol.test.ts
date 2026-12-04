@@ -83,10 +83,11 @@ describe('intent is a promise', () => {
     const pack = mixedPack();
     let enemyPhases = 0;
     let guardSteps = 0;
+    let truncated = 0;
     for (let seed = 0; seed < 100; seed++) {
       const rng = createRng(seed * 7919 + 1);
       let s = newHeist(pack, opts(seed));
-      while (s.turn <= 20) {
+      while (s.turn <= 20 && s.phase === 'player') {
         const legal = legalActions(s, pack);
         const action = legal[rng.int(0, legal.length - 1)]!;
         if (action.kind !== 'endTurn') {
@@ -96,29 +97,46 @@ describe('intent is a promise', () => {
         const announced = new Map(enemies(s).map((e) => [e.id, { pos: e.pos, intent: e.intent }]));
         const { state: next, events } = step(s, action, pack);
         enemyPhases++;
+        // a phase that ends in 'lost' stops after the fatal catch; later enemies never act
+        const fatal = next.phase === 'lost' ? events.findIndex((ev) => ev.kind === 'phaseChanged' && ev.to === 'lost') : -1;
         for (const [id, { pos, intent }] of announced) {
           expect(intent, `${id} has no intent (seed ${seed})`).toBeDefined();
           const moves = events.filter((ev) => ev.kind === 'moved' && ev.entityId === id);
           const after = next.entities[id]!;
-          if (intent!.kind === 'move') {
-            expect(moves.map((m) => (m.kind === 'moved' ? m.to : null)), `seed ${seed} ${id}`).toEqual(intent!.path);
-            expect(after.pos).toEqual(intent!.path.at(-1));
+          if (intent && 'path' in intent) {
+            // executed = the announced path, cut short only when this guard caught the player
+            const done = moves.map((m) => (m.kind === 'moved' ? m.to : null));
+            expect(done, `seed ${seed} ${id}`).toEqual(intent.path.slice(0, done.length));
+            if (done.length < intent.path.length) {
+              const caught = events.some((ev) => ev.kind === 'caught' && ev.byId === id);
+              const skipped = fatal >= 0 && moves.length === 0;
+              expect(caught || skipped, `seed ${seed} ${id} stopped short without a catch`).toBe(true);
+              truncated++;
+            }
+            expect(after.pos).toEqual(done.at(-1) ?? pos);
             guardSteps += moves.length;
           } else {
-            expect(intent).toEqual({ kind: 'wait' });
             expect(moves).toEqual([]);
             expect(after.pos).toEqual(pos);
           }
+          if (next.phase !== 'player') continue;
           // the next intent is announced (after the moves) and matches the new state
           const changed = events.findIndex((ev) => ev.kind === 'intentChanged' && ev.entityId === id);
           expect(changed).toBeGreaterThan(events.lastIndexOf(moves.at(-1)!));
-          expect(events[changed]).toEqual({ kind: 'intentChanged', entityId: id, intent: after.intent });
+          expect(events.filter((ev) => ev.kind === 'intentChanged' && ev.entityId === id).at(-1)).toEqual({
+            kind: 'intentChanged',
+            entityId: id,
+            intent: after.intent,
+          });
         }
+        const me = next.entities[next.player.entityId]!.pos;
+        expect(enemies(next).some((e) => e.pos.x === me.x && e.pos.y === me.y), `seed ${seed}: guard on player`).toBe(false);
         s = next;
       }
     }
     expect(enemyPhases).toBeGreaterThan(100);
     expect(guardSteps).toBeGreaterThan(1000);
+    expect(truncated).toBeGreaterThan(0);
   });
 
   it('enemy phase events are bracketed by phaseChanged', () => {
