@@ -1,0 +1,183 @@
+/**
+ * Player turn rules: legalActions, checkAction, step.
+ *
+ * One turn = up to `movesLeft` single orthogonal steps (may be split over several 'move'
+ * actions) + at most ONE non-move action, in any order, then 'endTurn' (enemy phase runs,
+ * then a fresh player turn starts).
+ *
+ * Illegal actions THROW an IllegalActionError (never a silent no-op), so client/bot bugs
+ * surface immediately. Callers that want to test first use `checkAction` (returns the reason
+ * or null) or only pick from `legalActions`.
+ *
+ * step() never mutates its input: it works on a structuredClone.
+ */
+import { runEnemyPhase, planIntents } from './enemies';
+import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos } from './grid';
+import { PLAYER_MOVES_PER_TURN } from './heist';
+import { DIRS, type Action, type ContentPack, type Entity, type GameEvent, type GameState, type StepResult, type Vec2 } from './types';
+
+export class IllegalActionError extends Error {
+  constructor(
+    reason: string,
+    readonly action: Action,
+  ) {
+    super(`illegal action '${action.kind}': ${reason}`);
+    this.name = 'IllegalActionError';
+  }
+}
+
+function playerEntity(state: GameState): Entity {
+  const p = state.entities[state.player.entityId];
+  if (!p) throw new Error('state has no player entity');
+  return p;
+}
+
+/** Enemies (and later pushable objects) block movement; loot does not. */
+function isBlocked(state: GameState, p: Vec2): boolean {
+  if (!isWalkable(state.grid, p)) return true;
+  if (state.tileEffects.some((t) => t.blocksMovement && samePos(t.pos, p))) return true;
+  return Object.values(state.entities).some((e) => (e.kind === 'enemy' || e.kind === 'object') && samePos(e.pos, p));
+}
+
+function checkMovePath(state: GameState, path: Vec2[]): string | null {
+  if (path.length === 0) return 'path is empty';
+  if (path.length > state.player.movesLeft) {
+    return `path has ${path.length} steps but only ${state.player.movesLeft} steps are left this turn`;
+  }
+  let from = playerEntity(state).pos;
+  for (const to of path) {
+    if (!isAdjacent(from, to)) return `(${to.x},${to.y}) is not orthogonally adjacent to (${from.x},${from.y})`;
+    if (!isWalkable(state.grid, to)) return `(${to.x},${to.y}) is not walkable`;
+    if (isBlocked(state, to)) return `(${to.x},${to.y}) is occupied`;
+    from = to;
+  }
+  return null;
+}
+
+/** Why `action` is illegal in `state`, or null if it is legal. Same checks step() uses. */
+export function checkAction(state: GameState, action: Action, _pack: ContentPack): string | null {
+  if (state.phase !== 'player') return `it is the ${state.phase} phase, not the player phase`;
+  switch (action.kind) {
+    case 'endTurn':
+      return null;
+    case 'move':
+      return checkMovePath(state, action.path);
+    default:
+      if (state.player.actionUsed) return 'the one non-move action for this turn is already used';
+      break;
+  }
+  switch (action.kind) {
+    case 'pickup': {
+      const target = state.entities[action.targetId];
+      if (!target || target.kind !== 'loot') return `'${action.targetId}' is not loot`;
+      if (manhattan(target.pos, playerEntity(state).pos) > 1) return `'${action.targetId}' is out of reach (max 1 tile)`;
+      return null;
+    }
+    case 'useTool':
+    case 'push':
+    case 'openVault':
+      return 'not implemented in the engine yet';
+  }
+}
+
+/** Shortest walkable path (≤ movesLeft steps) from the player to `target`, or null. For click-to-move. */
+export function pathTo(state: GameState, target: Vec2): Vec2[] | null {
+  const start = playerEntity(state).pos;
+  if (samePos(start, target)) return null;
+  const key = (p: Vec2) => `${p.x},${p.y}`;
+  const prev = new Map<string, Vec2 | null>([[key(start), null]]);
+  let frontier = [start];
+  for (let depth = 0; depth < state.player.movesLeft && frontier.length; depth++) {
+    const next: Vec2[] = [];
+    for (const p of frontier) {
+      for (const d of DIRS) {
+        const q = addVec(p, DIR_VEC[d]);
+        if (prev.has(key(q)) || isBlocked(state, q)) continue;
+        prev.set(key(q), p);
+        if (samePos(q, target)) {
+          const path = [q];
+          for (let c = p; !samePos(c, start); c = prev.get(key(c))!) path.unshift(c);
+          return path;
+        }
+        next.push(q);
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
+
+/**
+ * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, endTurn.
+ * Multi-step moves are also legal in step() but are not enumerated here (they are just
+ * sequences of single steps); use pathTo for those.
+ */
+export function legalActions(state: GameState, pack: ContentPack): Action[] {
+  if (state.phase !== 'player') return [];
+  const actions: Action[] = [];
+  const pos = playerEntity(state).pos;
+  if (state.player.movesLeft > 0) {
+    for (const d of DIRS) {
+      const to = addVec(pos, DIR_VEC[d]);
+      if (!isBlocked(state, to)) actions.push({ kind: 'move', path: [to] });
+    }
+  }
+  if (!state.player.actionUsed) {
+    for (const e of Object.values(state.entities)) {
+      const a: Action = { kind: 'pickup', targetId: e.id };
+      if (e.kind === 'loot' && checkAction(state, a, pack) === null) actions.push(a);
+    }
+  }
+  actions.push({ kind: 'endTurn' });
+  return actions;
+}
+
+export function step(state: GameState, action: Action, pack: ContentPack): StepResult {
+  const reason = checkAction(state, action, pack);
+  if (reason !== null) throw new IllegalActionError(reason, action);
+
+  const s = structuredClone(state);
+  const events: GameEvent[] = [];
+  const player = playerEntity(s);
+
+  switch (action.kind) {
+    case 'move':
+      for (const to of action.path) {
+        const from = player.pos;
+        player.pos = { x: to.x, y: to.y };
+        player.facing = dirBetween(from, to);
+        events.push({ kind: 'moved', entityId: player.id, from, to: { ...player.pos } });
+      }
+      s.player.movesLeft -= action.path.length;
+      break;
+
+    case 'pickup': {
+      const loot = s.entities[action.targetId]!;
+      const value = loot.value ?? 0;
+      delete s.entities[loot.id];
+      s.player.carriedValue += value;
+      s.player.actionUsed = true;
+      s.stats.lootTaken += value;
+      events.push({ kind: 'lootTaken', entityId: loot.id, value }, { kind: 'removed', entityId: loot.id });
+      break;
+    }
+
+    case 'endTurn':
+      s.phase = 'enemy';
+      events.push({ kind: 'phaseChanged', from: 'player', to: 'enemy' });
+      runEnemyPhase(s, pack, events);
+      s.turn += 1;
+      s.stats.turns += 1;
+      s.player.movesLeft = PLAYER_MOVES_PER_TURN;
+      s.player.actionUsed = false;
+      planIntents(s, pack, events);
+      s.phase = 'player';
+      events.push({ kind: 'phaseChanged', from: 'enemy', to: 'player' });
+      break;
+
+    default:
+      // checkAction already rejected everything else.
+      throw new IllegalActionError('unhandled action', action);
+  }
+  return { state: s, events };
+}
