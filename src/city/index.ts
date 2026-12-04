@@ -1,7 +1,7 @@
 /**
  * City memory public API (profile + bandit + judge samples). Client (C) and QA (Q) import from here.
  */
-export { emptyProfile, foldHeist, profileFeatures } from './profile';
+export { emptyProfile, favoriteRoutes, foldHeist, profileFeatures } from './profile';
 export {
   uniformBandit,
   chooseCountermeasures,

@@ -24,9 +24,9 @@ function sampleHeist(i: number, stats: Omit<HeistStats, 'turns' | 'roomsEntered'
 
 const SAMPLE_HEISTS: Record<SampleProfileId, HeistResult[]> = {
   sneaky: [
-    ['f0:left', 'f1:left'],
-    ['f0:left', 'f1:right'],
-    ['f0:right', 'f1:right'],
+    ['f0r1:left', 'f1r0:left'],
+    ['f0r1:left', 'f1r0:right'],
+    ['f0r1:right', 'f1r0:right'],
   ].map((routeChoices, i) =>
     sampleHeist(i, {
       routeChoices,
@@ -41,9 +41,9 @@ const SAMPLE_HEISTS: Record<SampleProfileId, HeistResult[]> = {
     }),
   ),
   chaotic: [
-    ['f0:left', 'f1:left'],
-    ['f0:middle', 'f1:middle'],
-    ['f0:right', 'f1:right'],
+    ['f0r1:left', 'f1r0:left'],
+    ['f0r1:middle', 'f1r0:middle'],
+    ['f0r1:right', 'f1r0:right'],
   ].map((routeChoices, i) =>
     sampleHeist(i, {
       routeChoices,
@@ -59,7 +59,7 @@ const SAMPLE_HEISTS: Record<SampleProfileId, HeistResult[]> = {
   ),
   greedy: [0, 1, 2].map((i) =>
     sampleHeist(i, {
-      routeChoices: ['f0:left', 'f1:left'],
+      routeChoices: ['f0r1:left', 'f1r0:left'],
       toolUses: { cowbell: 2, scarecrow: 1 },
       tagUses: { noise: 2, decoy: 1, scarecrow: 1 },
       noise: 48,

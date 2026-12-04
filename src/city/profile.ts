@@ -73,15 +73,19 @@ const ratio = (a: number, b: number): number => (b > 0 ? a / b : 0);
 
 /**
  * Route repeat = how often the player made the same choice again at the same decision point.
- * Choices look like "f0:left"; the decision point is everything before the last ':'.
+ * Choices look like "f0r1:left" (v2: f<floor>r<room>:<side>); the decision point is everything before the last ':'.
  * Per point with n choices, the favourite taken m times gives m−1 repeats out of n−1 chances.
  * Score = Σ(m−1) / Σ(n−1) — 0 with no repeat chances yet, 1 = always the same way.
  */
+function splitChoice(choice: string): [point: string, side: string] {
+  const cut = choice.lastIndexOf(':');
+  return cut >= 0 ? [choice.slice(0, cut), choice.slice(cut + 1)] : ['', choice];
+}
+
 function routeRepeat(routeCounts: Record<string, number>): number {
   const points = new Map<string, { total: number; max: number }>();
   for (const [choice, n] of Object.entries(routeCounts)) {
-    const cut = choice.lastIndexOf(':');
-    const point = cut >= 0 ? choice.slice(0, cut) : '';
+    const [point] = splitChoice(choice);
     const p = points.get(point) ?? { total: 0, max: 0 };
     p.total += n;
     p.max = Math.max(p.max, n);
@@ -95,6 +99,26 @@ function routeRepeat(routeCounts: Record<string, number>): number {
     chances += p.total - 1;
   }
   return clamp01(ratio(repeats, chances));
+}
+
+/**
+ * The player's favourite routes for `HeistOptions.favoriteRoutes` (routeGuards places guards there).
+ * For each decision point (`f<floor>r<room>`) take its most-chosen side, then keep the n points whose
+ * favourite was chosen most often. Ties (side within a point, and between points) go to the smaller key,
+ * so the result is deterministic. Returns keys like "f0r1:left", in the HeistStats.routeChoices format.
+ */
+export function favoriteRoutes(profile: PlayerProfile, n = 3): string[] {
+  const best = new Map<string, { side: string; count: number }>();
+  for (const [choice, count] of Object.entries(profile.routeCounts)) {
+    if (!(count > 0)) continue;
+    const [point, side] = splitChoice(choice);
+    const cur = best.get(point);
+    if (!cur || count > cur.count || (count === cur.count && side < cur.side)) best.set(point, { side, count });
+  }
+  return [...best.entries()]
+    .sort(([pa, a], [pb, b]) => b.count - a.count || (pa < pb ? -1 : pa > pb ? 1 : 0))
+    .slice(0, Math.max(0, n))
+    .map(([point, { side }]) => `${point}:${side}`);
 }
 
 /**
