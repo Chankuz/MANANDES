@@ -5,6 +5,7 @@ import { createRng, pick } from './rng';
 import {
   CONTRACTS_VERSION,
   type ContentPack,
+  type DistrictDef,
   type Entity,
   type GameState,
   type HeistOptions,
@@ -14,11 +15,22 @@ import {
 } from './types';
 
 export const PLAYER_ID = 'player';
+/** Steps per turn before greed. */
 export const PLAYER_MOVES_PER_TURN = 3;
 export const BASE_HEARTS = 3;
 export const GRACE_HEARTS = 4;
-/** Value of one '$' pile. Content has no loot defs yet (see docs/handoff/E-to-L-contracts-loot.md). */
-export const LOOT_VALUE = 100;
+
+export function districtOf(pack: ContentPack, districtId: string): DistrictDef {
+  const district = pack.districts.find((d) => d.id === districtId);
+  if (!district) throw new Error(`unknown district '${districtId}'`);
+  return district;
+}
+
+/** Greed: steps per turn = max(1, 3 - thresholds reached by the carried value). Applied at turn start. */
+export function stepsPerTurn(district: DistrictDef, carriedValue: number): number {
+  const reached = district.greedThresholds.filter((t) => carriedValue >= t).length;
+  return Math.max(1, PLAYER_MOVES_PER_TURN - reached);
+}
 
 function roomMatches(room: RoomTemplate, districtId: string, floor: number): boolean {
   return (!room.districts || room.districts.includes(districtId)) && (!room.floors || room.floors.includes(floor));
@@ -75,8 +87,9 @@ export function newHeist(pack: ContentPack, opts: HeistOptions): GameState {
       entities[PLAYER_ID] = { id: PLAYER_ID, kind: 'player', defId: 'player', pos, facing: 'E', tags: ['player'], statuses: [] };
     } else if (spawn === 'loot') {
       const id = nextId('loot');
-      entities[id] = { id, kind: 'loot', defId: 'loot', pos, facing: 'S', tags: [], statuses: [], value: LOOT_VALUE };
-      lootAvailable += LOOT_VALUE;
+      const value = rng.int(district.lootValue.min, district.lootValue.max);
+      entities[id] = { id, kind: 'loot', defId: 'loot', pos, facing: 'S', tags: [], statuses: [], value };
+      lootAvailable += value;
     } else {
       const enemy = pack.enemies.find((e) => e.id === spawn);
       const tool = pack.tools.find((t) => t.id === spawn);
@@ -105,7 +118,7 @@ export function newHeist(pack: ContentPack, opts: HeistOptions): GameState {
       entityId: PLAYER_ID,
       hearts: opts.graceMode ? GRACE_HEARTS : BASE_HEARTS,
       maxHearts: opts.graceMode ? GRACE_HEARTS : BASE_HEARTS,
-      movesLeft: PLAYER_MOVES_PER_TURN,
+      movesLeft: stepsPerTurn(district, 0),
       actionUsed: false,
       loadout,
       carriedValue: 0,
