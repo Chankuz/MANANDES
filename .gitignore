@@ -1,0 +1,30 @@
+# deps / build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+secrets/
+
+# model weights / generated art scratch (never commit)
+*.safetensors
+*.gguf
+*.ckpt
+*.pt
+*.bin
+models/
+tools/art/out/
+tools/art/candidates/
+
+# test output
+playwright-report/
+test-results/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "chickens",
+    "nameKey": "names.chickens",
+    "descKey": "ui.toolChickensDesc",
+    "tags": ["animal", "noise", "chicken"],
+    "effect": "spawnAnimals",
+    "uses": 2,
+    "range": 3,
+    "params": { "count": 3, "turns": 4, "noiseRadius": 4 },
+    "tier": 0,
+    "iconKey": "icon-chickens",
+    "spriteKey": "animal-chicken"
+  }
+]

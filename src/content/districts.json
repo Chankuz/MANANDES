@@ -1,0 +1,12 @@
+[
+  {
+    "id": "branch",
+    "nameKey": "names.districtBranch",
+    "tier": 0,
+    "floors": 3,
+    "roomsPerFloor": { "min": 5, "max": 7 },
+    "enemyPool": [{ "enemyId": "mallGuard", "weight": 1 }],
+    "paletteKey": "district1",
+    "escapeTurns": 7
+  }
+]

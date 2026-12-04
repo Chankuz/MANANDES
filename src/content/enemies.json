@@ -1,0 +1,13 @@
+[
+  {
+    "id": "mallGuard",
+    "nameKey": "names.mallGuard",
+    "tags": ["guard"],
+    "behaviour": "patrol",
+    "sightRange": 3,
+    "hearingRange": 4,
+    "speed": 2,
+    "heatOnSpot": 10,
+    "spriteKey": "enemy-mall-guard"
+  }
+]

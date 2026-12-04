@@ -1,0 +1,10 @@
+[
+  {
+    "id": "animalSpeakers",
+    "nameKey": "names.cmAnimalSpeakers",
+    "counters": "animalUse",
+    "effects": [{ "kind": "ignoreTag", "tag": "animal" }],
+    "iconKey": "icon-cm-speaker",
+    "dossierLineKey": "dossier.cmAnimalSpeakers"
+  }
+]

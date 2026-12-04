@@ -1,0 +1,23 @@
+{
+  "ui": [
+    { "key": "ui.toolChickensDesc", "text": "Release 3 chickens. They wander, cluck, and guards go check." }
+  ],
+  "names": [
+    { "key": "names.districtBranch", "text": "Market Street Branch" },
+    { "key": "names.mallGuard", "text": "Mall Guard" },
+    { "key": "names.chickens", "text": "Chickens" },
+    { "key": "names.cmAnimalSpeakers", "text": "Animal-Repellent Speakers" }
+  ],
+  "headlines": [
+    { "key": "headlines.strawHatReturns", "text": "STRAW HAT BANDIT STRIKES AGAIN — BANK BLAMES 'POULTRY'", "when": ["animalUse"] }
+  ],
+  "dossier": [
+    { "key": "dossier.cmAnimalSpeakers", "text": "Subject relies on livestock. Installed speakers that annoy chickens." }
+  ],
+  "barks": [
+    { "key": "barks.caughtOnce", "text": "Ow. That's my good overalls.", "when": ["caught"] }
+  ],
+  "bankLetters": [
+    { "key": "bankLetters.foreclosure", "text": "Dear Valued Customer, your farm now belongs to us. Kind regards, The Bank." }
+  ]
+}

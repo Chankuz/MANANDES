@@ -1,0 +1,3 @@
+# Append-only logs: let parallel branches merge without conflicts.
+docs/LOG.md merge=union
+docs/IDEAS.md merge=union

@@ -1,0 +1,48 @@
+# CONTRACTS — v0 (2026-12-04)
+
+Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtime validation of content JSON). This page explains them. **Only the Lead edits these.** Need a change → `docs/handoff/<you>-to-L-contracts-<topic>.md`; the Lead bumps `CONTRACTS_VERSION` and notes it in `docs/LOG.md`.
+
+## Who uses what
+
+| Contract | Produced by | Consumed by |
+|---|---|---|
+| `EngineApi` (`newHeist`, `legalActions`, `step`, `heistResult`) | E (`src/core`, `src/rules`, `src/combat`) | C (scenes), Q (bots), Y (reads `HeistResult`) |
+| `GameState`, `Entity`, `Intent`, `GameEvent` | E | C renders, Q asserts |
+| `Action` | C (input), Q (bots) | E |
+| `RuleDef`, `EnemyDef`, `ToolDef`, `RoomTemplate`, `DistrictDef`, `CountermeasureDef`, `TextPack` → `ContentPack` | K (`src/content/*.json`) | E, Y, C |
+| `HeistResult`, `HeistStats` | E | Y (profile + bandit reward) |
+| `PlayerProfile`, `BanditState`, `DossierEntry`, `SaveFile` | Y (`src/city`, `src/save`) | C (dossier UI), Q |
+| `Rng` | E (`src/core/rng.ts`) | E, Y |
+
+## Key decisions in v0
+
+1. **Pure + immutable engine.** `step(state, action, pack)` returns a *new* `GameState` plus `GameEvent[]`; it never mutates the input. Bots can branch/replay; the client animates events.
+2. **Determinism.** RNG state is `GameState.rngState` (a number). Same seed + same actions ⇒ identical states. No `Math.random()` in logic.
+3. **One turn** = `movesLeft` steps (3, reduced by greed: 3→2→1) + one non-move action, any order, then `{kind:'endTurn'}`. Moves may be split.
+4. **Intent is a promise.** Each enemy's `intent` is shown before the player acts. The enemy phase executes exactly that intent, unless a reaction during the player's turn changed it — then an `intentChanged` event fires first.
+5. **Awareness:** `unaware → suspicious (investigate) → alert (chase)`.
+6. **Heat** is 0..100 for the whole level.
+7. **Reaction rules are data** (`rules.json`): `trigger` + `when` (tag queries on source/target, distance, awareness, fromBehind) → `then` (list of `Effect`). Higher `priority` runs first; `nullify` cancels lower-priority rules for the same pair (e.g. bees vs shield).
+8. **Tags** are a closed list (`TAGS` in types.ts): tool tags, enemy traits, and identity tags such as `guard`, `canine`, `chicken`. New tag = contracts change.
+9. **Rooms** are ASCII; default legend in `schema.ts` (`#` wall, `.` floor, `+` door, `<` entry, `>` exit, `V` vault, `P` player, `$` loot, `g` mallGuard, `c` cctvCamera, `k` counterClerk). A template may add chars via `legend`.
+10. **Countermeasures** are the 6 fixed ids in `COUNTERMEASURE_IDS`; each one declares which `ProfileFeature` it counters and its effects on room generation.
+11. **Text** is keyed (`pool.key`), English by default, so it can be translated later. Every `nameKey`/`descKey`/`dossierLineKey` must exist (checked by `validate:content`).
+12. **Save** is `SaveFile` with `schemaVersion` (`SAVE_SCHEMA_VERSION = 1`). localStorage behind try/catch with an in-memory fallback.
+
+## The 8 core reaction rules → RuleDef sketch
+
+For K and E to agree on. Only #2 exists in `rules.json` so far.
+
+| # | Design rule | trigger | when | then |
+|---|---|---|---|---|
+| 1 | animal + decoy → animals run to decoy | `onPlace` | source `any:[decoy]`, target `any:[animal]` | `lure target→source` |
+| 2 | noise + guard in range → investigate | `onNoise` | source `any:[noise]`, target `all:[guard]` | `investigate target at source` |
+| 3 | slippery + enemy walks on → slides 2 (hit enemy = both stunned) | `onEnterTile` | source `any:[slippery]`, target `none:[flying]` | `slide target 2, onCollide: stun` |
+| 4 | sight block + cone → cone cut | `onSightCheck` | source `any:[sightBlock]` | `blockSight` |
+| 5 | police dog + chicken → dog chases chicken | `everyTurn` | source `any:[chicken]`, target `all:[canine]` | `lure target→source` |
+| 6 | bees + shield/drone → no effect | `onPlace` | source `all:[bee]`, target `any:[shield, flying]` | `nullify` (high priority) |
+| 7 | heavy + pushed → slides over slippery | `onPush` | source `any:[heavy]` | `slide source …` |
+| 8 | rake + unaware guard from behind → knocked out (facing → fail, lose a heart) | `onAttack` | target `all:[guard]`, `targetAwareness:[unaware]`, `fromBehind:true` | `knockOut target` (else rule: `loseHeart`) |
+
+## Change log
+- **v0 (2026-12-04)** — initial contracts (Lead, Phase 0).

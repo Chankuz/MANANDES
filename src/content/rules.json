@@ -1,0 +1,14 @@
+[
+  {
+    "id": "noiseDrawsGuards",
+    "description": "Noise + guard within hearing range -> the guard goes to investigate the noise.",
+    "trigger": "onNoise",
+    "when": {
+      "source": { "any": ["noise"] },
+      "target": { "all": ["guard"], "none": ["camera"] },
+      "targetAwareness": ["unaware", "suspicious"]
+    },
+    "then": [{ "kind": "investigate", "who": "target", "at": "source" }],
+    "priority": 10
+  }
+]
