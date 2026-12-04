@@ -1,20 +1,34 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { RoomPreviewScene } from './scenes/RoomPreviewScene';
 
-// Phase 0 scaffold. C-01 owns refining scaling/resize behaviour.
 export const GAME_WIDTH = 640;
 export const GAME_HEIGHT = 360;
 
-new Phaser.Game({
+/** Largest whole-number multiple of the internal resolution that fits the window (min 1). */
+export function integerZoom(windowW: number, windowH: number): number {
+  return Math.max(1, Math.floor(Math.min(windowW / GAME_WIDTH, windowH / GAME_HEIGHT)));
+}
+
+// Scale.NONE + setZoom: the canvas stays 640×360 internally and is displayed at exactly k×.
+// Centring is done by the flex container in index.html.
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
   pixelArt: true,
+  roundPixels: true,
   backgroundColor: '#0b0b1a',
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    mode: Phaser.Scale.NONE,
+    autoCenter: Phaser.Scale.NO_CENTER,
+    zoom: integerZoom(window.innerWidth, window.innerHeight),
   },
-  scene: [BootScene],
+  scene: [BootScene, RoomPreviewScene],
+});
+
+window.addEventListener('resize', () => {
+  const k = integerZoom(window.innerWidth, window.innerHeight);
+  if (game.scale.zoom !== k) game.scale.setZoom(k);
 });
