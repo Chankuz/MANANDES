@@ -100,9 +100,26 @@ describe('intent is a promise', () => {
         enemyPhases++;
         // a phase that ends in 'lost' stops after the fatal catch; later enemies never act
         const fatal = next.phase === 'lost' ? events.findIndex((ev) => ev.kind === 'phaseChanged' && ev.to === 'lost') : -1;
-        for (const [id, { pos, intent }] of announced) {
-          expect(intent, `${id} has no intent (seed ${seed})`).toBeDefined();
+        // the planning block for the next turn = the last N intentChanged events (one per enemy)
+        const changedAt = events.flatMap((ev, i) => (ev.kind === 'intentChanged' ? [i] : []));
+        const planStart = next.phase === 'player' ? changedAt[changedAt.length - enemies(next).length]! : events.length;
+        // enemies act before animals; anything from the animal phase on re-plans for NEXT turn
+        const isAnimal = (id: string) => (s.entities[id] ?? next.entities[id])?.kind === 'animal';
+        const animalStart = events.findIndex(
+          (ev) => ev.kind === 'noise' || ev.kind === 'removed' || (ev.kind === 'moved' && isAnimal(ev.entityId)),
+        );
+        const actingEnds = Math.min(planStart, animalStart < 0 ? events.length : animalStart);
+        for (const [id, { pos, intent: before }] of announced) {
+          expect(before, `${id} has no intent (seed ${seed})`).toBeDefined();
           const moves = events.filter((ev) => ev.kind === 'moved' && ev.entityId === id);
+          // a reaction in the enemy phase (e.g. a dog lured by a chicken) may re-announce the
+          // intent — but only BEFORE the enemy's first move (CONTRACTS decision 4)
+          const firstMove = moves.length ? events.indexOf(moves[0]!) : actingEnds;
+          const reannounced = events
+            .slice(0, firstMove)
+            .filter((ev) => ev.kind === 'intentChanged' && ev.entityId === id)
+            .at(-1);
+          const intent = reannounced?.kind === 'intentChanged' ? reannounced.intent : before;
           const after = next.entities[id]!;
           if (intent && 'path' in intent) {
             if (intent.kind === 'investigate') investigated++;
@@ -123,7 +140,10 @@ describe('intent is a promise', () => {
           }
           if (next.phase !== 'player') continue;
           // the next intent is announced (after the moves) and matches the new state
-          const changed = events.findIndex((ev) => ev.kind === 'intentChanged' && ev.entityId === id);
+          let changed = -1;
+          events.forEach((ev, i) => {
+            if (ev.kind === 'intentChanged' && ev.entityId === id) changed = i;
+          });
           expect(changed).toBeGreaterThan(events.lastIndexOf(moves.at(-1)!));
           expect(events.filter((ev) => ev.kind === 'intentChanged' && ev.entityId === id).at(-1)).toEqual({
             kind: 'intentChanged',

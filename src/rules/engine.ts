@@ -9,9 +9,11 @@
  *    application in that order wins. Across batches within one step, the earlier batch wins.
  * A 'ruleFired' event is emitted (before its effects' events) for each match that applied at least
  * one effect or nullified something. Effects the engine does not implement yet are skipped.
+ *
+ * queryEffects() is the side-effect-free variant for checks such as sight lines.
  */
 import type { StepCtx } from '../core/ctx';
-import type { Effect, Entity, RuleDef, RuleTrigger } from '../core/types';
+import type { ContentPack, Effect, Entity, RuleDef, RuleTrigger } from '../core/types';
 import { applyEffect } from './effects';
 import { conditionMatches, subjectOf } from './match';
 
@@ -29,29 +31,53 @@ interface Match {
   order: number;
 }
 
+function rulesFor(pack: ContentPack, trigger: RuleTrigger) {
+  return pack.rules
+    .map((rule, index) => ({ rule, index }))
+    .filter((r) => r.rule.trigger === trigger)
+    .sort((a, b) => b.rule.priority - a.rule.priority || a.index - b.index);
+}
+
+/** Matching rules for one (source, target) pair, after per-pair nullify. */
+function matchPair(rules: ReturnType<typeof rulesFor>, source: Entity, target: Entity | undefined) {
+  const out: { rule: RuleDef; index: number }[] = [];
+  let nullifiedBelow: number | null = null;
+  for (const r of rules) {
+    if (nullifiedBelow !== null && r.rule.priority < nullifiedBelow) continue;
+    if (!conditionMatches(r.rule.when, source, target)) continue;
+    out.push(r);
+    if (r.rule.then.some((e) => e.kind === 'nullify')) nullifiedBelow = r.rule.priority;
+  }
+  return out;
+}
+
+/** Effects the rules WOULD apply to this pair (no events, no dedupe, no state change). */
+export function queryEffects(pack: ContentPack, trigger: RuleTrigger, source: Entity, target?: Entity): Effect[] {
+  return matchPair(rulesFor(pack, trigger), source, target).flatMap((m) => m.rule.then);
+}
+
 /** Entity an effect acts on, for dedupe; undefined for level-wide effects. */
 function effectSubject(eff: Effect, m: Match): Entity | undefined | null {
   if ('who' in eff) return subjectOf(eff.who, m.source, m.target) ?? null; // null: needs a target it lacks
   return undefined;
 }
 
-export function fireRules(ctx: StepCtx, trigger: RuleTrigger, pairs: RulePair[]): void {
-  const rules = ctx.pack.rules
-    .map((rule, index) => ({ rule, index }))
-    .filter((r) => r.rule.trigger === trigger)
-    .sort((a, b) => b.rule.priority - a.rule.priority || a.index - b.index);
-  if (rules.length === 0) return;
+/**
+ * Fire one batch. Returns the "<sourceId>><targetId>" pairs a 'nullify' rule matched, so tool
+ * effects (e.g. bees) can skip those targets.
+ */
+export function fireRules(ctx: StepCtx, trigger: RuleTrigger, pairs: RulePair[]): Set<string> {
+  const nullified = new Set<string>();
+  const rules = rulesFor(ctx.pack, trigger);
+  if (rules.length === 0) return nullified;
 
   const matches: Match[] = [];
   let order = 0;
   for (const { source, targets } of pairs) {
     for (const target of [...targets.filter((t) => t.id !== source.id), undefined]) {
-      let nullifiedBelow: number | null = null;
-      for (const { rule, index } of rules) {
-        if (nullifiedBelow !== null && rule.priority < nullifiedBelow) continue;
-        if (!conditionMatches(rule.when, source, target)) continue;
+      for (const { rule, index } of matchPair(rules, source, target)) {
         matches.push({ rule, index, source, target, order: order++ });
-        if (rule.then.some((e) => e.kind === 'nullify')) nullifiedBelow = rule.priority;
+        if (target && rule.then.some((e) => e.kind === 'nullify')) nullified.add(`${source.id}>${target.id}`);
       }
     }
   }
@@ -86,4 +112,5 @@ export function fireRules(ctx: StepCtx, trigger: RuleTrigger, pairs: RulePair[])
       }
     }
   }
+  return nullified;
 }

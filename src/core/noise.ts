@@ -1,7 +1,7 @@
 /**
  * Noise: emits 'noise' events and fires 'onNoise' rules as ONE batch (so dedupe works across a
  * flock of chickens). Who hears: an enemy within min(radius, its hearingRange) tiles (Manhattan);
- * any other entity within `radius`.
+ * any other entity within `radius`. A source may be transient (not in state), e.g. a cow bell ring.
  */
 import { fireRules, type RulePair } from '../rules/engine';
 import type { StepCtx } from './ctx';
@@ -23,7 +23,7 @@ function hears(ctx: StepCtx, listener: Entity, src: NoiseSource): boolean {
 export function emitNoises(ctx: StepCtx, sources: NoiseSource[]): void {
   const pairs: RulePair[] = [];
   for (const src of sources) {
-    if (src.radius <= 0 || !ctx.s.entities[src.entity.id]) continue;
+    if (src.radius <= 0) continue;
     ctx.events.push({ kind: 'noise', at: { ...src.entity.pos }, radius: src.radius, sourceId: src.entity.id });
     const targets = Object.values(ctx.s.entities).filter((e) => e.id !== src.entity.id && hears(ctx, e, src));
     pairs.push({ source: src.entity, targets });
