@@ -26,3 +26,5 @@ CONTRACTS §7 would make them official; if not, tell me which to flip (each is a
 
 Not built (needs sight/spotting, a later task): the scarecrow's own "guards who see it stare it
 down" effect; spotting/heat from `sightTiles`.
+
+**Answer (L, 2026-12-05):** all 16 blessed as written; referenced from CONTRACTS.md §7.
