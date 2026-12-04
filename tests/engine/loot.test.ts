@@ -121,3 +121,38 @@ describe('exit', () => {
     expect(() => step(s, { kind: 'move', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }] }, p)).toThrow(/exit/);
   });
 });
+
+describe('[B-02] stats.turns counts the turns actually played', () => {
+  const pack = packWithRooms(ROW);
+
+  it('escaping mid-turn counts the escape turn (stats.turns === state.turn)', () => {
+    let s = newHeist(pack, opts(7));
+    s = step(s, { kind: 'move', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }] }, pack).state;
+    s = step(s, { kind: 'endTurn' }, pack).state;
+    s = step(s, { kind: 'endTurn' }, pack).state;
+    expect(s.turn).toBe(3);
+    const won = step(s, { kind: 'move', path: [{ x: 5, y: 1 }, { x: 6, y: 1 }] }, pack).state;
+    expect(won.phase).toBe('won');
+    expect(won.stats.turns).toBe(3);
+    expect(heistResult(won)!.stats.turns).toBe(3);
+  });
+
+  it('escaping on turn 1 counts 1 turn; while playing, stats.turns = completed turns', () => {
+    const p = packWithRooms(['######', '#P.>.#', '######']);
+    let s = newHeist(p, opts(1));
+    expect(s.stats.turns).toBe(0);
+    s = step(s, { kind: 'endTurn' }, p).state;
+    expect(s.stats.turns).toBe(1);
+    const won = step(s, { kind: 'move', path: [{ x: 2, y: 1 }, { x: 3, y: 1 }] }, p).state;
+    expect(won.stats.turns).toBe(2);
+  });
+
+  it('being caught out of hearts in the enemy phase counts that turn too', () => {
+    const pocket = packWithRooms(['####', '#g.#', '##P#', '####']);
+    let s = step(newHeist(pocket, opts(1)), { kind: 'move', path: [{ x: 2, y: 1 }] }, pocket).state;
+    for (let i = 0; i < 3; i++) s = step(s, { kind: 'endTurn' }, pocket).state;
+    expect(s.phase).toBe('lost');
+    expect(s.stats.turns).toBe(s.turn);
+    expect(s.stats.turns).toBe(3);
+  });
+});

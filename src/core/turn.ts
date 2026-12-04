@@ -214,6 +214,8 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       // checkAction already rejected everything else.
       throw new IllegalActionError('unhandled action', action);
   }
+  // [B-02] a heist that ends mid-turn (escape, a fatal rake miss) still played that turn
+  if (s.phase === 'won' || s.phase === 'lost') s.stats.turns = s.turn;
   s.rngState = ctx.rng.state();
   return { state: s, events };
 }
