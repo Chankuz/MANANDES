@@ -1,8 +1,7 @@
 import type Phaser from 'phaser';
-import type { Grid, RoomTemplate, TileKind, Vec2 } from '../core/types';
-import { DEFAULT_LEGEND } from '../content/schema';
+import type { EntityKind, Grid, TileKind, Vec2 } from '../core/types';
 
-/** Placeholder rendering: tiles and entities as coloured rectangles. Reused by C-02. */
+/** Placeholder rendering: tiles and entities as coloured rectangles. */
 export const TILE_SIZE = 16;
 
 export const TILE_COLORS: Record<TileKind, number> = {
@@ -26,16 +25,27 @@ export const MARKER_COLORS: Record<MarkerKind, number> = {
   object: 0xbdbdbd,
 };
 
-/** Marker size per kind (px, square, centred in the tile). Even sizes keep it pixel-aligned. */
+/**
+ * Marker size per kind (px, square, centred in the tile). Even sizes keep it pixel-aligned.
+ * Enemies are larger than the player so a guard standing on the player shows as a red ring.
+ */
 const MARKER_SIZE: Record<MarkerKind, number> = {
   player: 10,
-  enemy: 10,
+  enemy: 14,
   loot: 6,
   object: 8,
 };
 
+/** Draw order, back to front. */
+export const MARKER_ORDER: MarkerKind[] = ['loot', 'object', 'enemy', 'player'];
+
+export function markerKindOf(kind: EntityKind): MarkerKind {
+  return kind === 'animal' ? 'object' : kind;
+}
+
 export interface Marker {
   kind: MarkerKind;
+  /** tile coords; may be fractional while tweening */
   pos: Vec2;
 }
 
@@ -45,6 +55,16 @@ export function centeredOrigin(grid: Pick<Grid, 'width' | 'height'>, viewW: numb
     x: Math.floor((viewW - grid.width * TILE_SIZE) / 2),
     y: Math.floor((viewH - grid.height * TILE_SIZE) / 2),
   };
+}
+
+/** Pixel centre of a tile. */
+export function tileCenter(p: Vec2, origin: Vec2): Vec2 {
+  return { x: origin.x + p.x * TILE_SIZE + TILE_SIZE / 2, y: origin.y + p.y * TILE_SIZE + TILE_SIZE / 2 };
+}
+
+/** Tile under a canvas-space point (may be outside the grid). */
+export function tileAtPixel(x: number, y: number, origin: Vec2): Vec2 {
+  return { x: Math.floor((x - origin.x) / TILE_SIZE), y: Math.floor((y - origin.y) / TILE_SIZE) };
 }
 
 export function drawGrid(g: Phaser.GameObjects.Graphics, grid: Grid, origin: Vec2): void {
@@ -68,28 +88,16 @@ export function drawMarker(g: Phaser.GameObjects.Graphics, marker: Marker, origi
   const size = MARKER_SIZE[marker.kind];
   const inset = (TILE_SIZE - size) / 2;
   g.fillStyle(MARKER_COLORS[marker.kind]);
-  g.fillRect(origin.x + marker.pos.x * TILE_SIZE + inset, origin.y + marker.pos.y * TILE_SIZE + inset, size, size);
+  g.fillRect(
+    Math.round(origin.x + marker.pos.x * TILE_SIZE + inset),
+    Math.round(origin.y + marker.pos.y * TILE_SIZE + inset),
+    size,
+    size,
+  );
 }
 
-/**
- * Static preview only: turns an ASCII room template into a grid + markers.
- * The engine owns real room building; once GameState exists, render from that instead.
- */
-export function previewRoom(room: RoomTemplate, enemyIds: ReadonlySet<string>): { grid: Grid; markers: Marker[] } {
-  const legend = { ...DEFAULT_LEGEND, ...room.legend };
-  const width = room.rows[0]?.length ?? 0;
-  const tiles: TileKind[] = [];
-  const markers: Marker[] = [];
-  room.rows.forEach((row, y) => {
-    [...row].forEach((ch, x) => {
-      const entry = legend[ch];
-      tiles.push(entry?.tile ?? 'wall');
-      const spawn = entry?.spawn;
-      if (!spawn) return;
-      const kind: MarkerKind =
-        spawn === 'player' || spawn === 'loot' ? spawn : enemyIds.has(spawn) ? 'enemy' : 'object';
-      markers.push({ kind, pos: { x, y } });
-    });
-  });
-  return { grid: { width, height: room.rows.length, tiles }, markers };
+/** Translucent inset square on a tile, e.g. the hover path preview. */
+export function drawTileHighlight(g: Phaser.GameObjects.Graphics, p: Vec2, origin: Vec2, color: number, alpha: number): void {
+  g.fillStyle(color, alpha);
+  g.fillRect(origin.x + p.x * TILE_SIZE + 3, origin.y + p.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
 }

@@ -9,6 +9,6 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     loadContentPack();
-    this.scene.start('RoomPreview');
+    this.scene.start('Game');
   }
 }
