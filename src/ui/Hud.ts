@@ -5,12 +5,17 @@ import { t } from './text';
 
 const FONT = { fontFamily: 'monospace', fontSize: '8px' } as const;
 const TOAST_MS = 1600;
+const HEAT_W = 60;
+const HEAT_H = 6;
 
-/** Tiny code-drawn HUD: status line, controls hint, and a short-lived message toast. */
+/** Tiny code-drawn HUD: status line, heat meter, controls hint, and a short-lived message toast. */
 export class Hud {
   private readonly status: Phaser.GameObjects.Text;
   private readonly toastText: Phaser.GameObjects.Text;
   private toastTimer: Phaser.Time.TimerEvent | null = null;
+  private readonly heatGfx: Phaser.GameObjects.Graphics;
+  private readonly heatX: number;
+  private shownHeat = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -18,6 +23,10 @@ export class Hud {
   ) {
     const { width, height } = scene.scale;
     this.status = scene.add.text(6, 6, '', { ...FONT, color: '#e0e1dd' });
+    this.heatX = width - 6 - HEAT_W;
+    scene.add.text(this.heatX - 4, 6, t(pack, 'ui.heatLabel'), { ...FONT, color: '#ffb4a2' }).setOrigin(1, 0);
+    this.heatGfx = scene.add.graphics();
+    this.drawHeat(false);
     scene.add
       .text(width / 2, height - 6, t(pack, 'ui.controlsHint'), { ...FONT, color: '#6c7393' })
       .setOrigin(0.5, 1);
@@ -44,6 +53,28 @@ export class Hud {
         seed: state.seed,
       }),
     );
+    if (state.heat !== this.shownHeat) this.setHeat(state.heat);
+  }
+
+  /** Heat meter 0..100. `pulse` flashes the bar white for a moment (heat just rose). */
+  setHeat(heat: number, pulse = false): void {
+    this.shownHeat = heat;
+    this.drawHeat(pulse);
+    if (pulse) this.scene.time.delayedCall(140, () => this.drawHeat(false));
+  }
+
+  private drawHeat(flash: boolean): void {
+    const g = this.heatGfx;
+    const y = 8;
+    const fill = Math.round((HEAT_W - 2) * Math.max(0, Math.min(100, this.shownHeat)) / 100);
+    // yellow (0xffd166) → red (0xe63946) as it climbs
+    const k = Math.max(0, Math.min(100, this.shownHeat)) / 100;
+    const mix = (from: number, to: number) => Math.round(from + (to - from) * k);
+    const color = (mix(0xff, 0xe6) << 16) | (mix(0xd1, 0x39) << 8) | mix(0x66, 0x46);
+    g.clear();
+    g.fillStyle(0x6c7393).fillRect(this.heatX, y, HEAT_W, HEAT_H);
+    g.fillStyle(0x1c1d2b).fillRect(this.heatX + 1, y + 1, HEAT_W - 2, HEAT_H - 2);
+    g.fillStyle(flash ? 0xffffff : color).fillRect(this.heatX + 1, y + 1, fill, HEAT_H - 2);
   }
 
   toast(message: string): void {

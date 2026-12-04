@@ -7,6 +7,9 @@ import type { ContentPack, TextPool } from '../core/types';
  */
 const PENDING_UI_TEXT: Record<string, string> = {
   'ui.toolNoTargets': 'No free tile in range for that.',
+  'ui.heatLabel': 'HEAT',
+  'ui.toastSpotted': 'Spotted!',
+  'ui.toastAlarm': 'ALARM! Someone hit the big red button.',
 };
 
 /** Replaces `{name}` placeholders; unknown names are left as-is so gaps stay visible. */
