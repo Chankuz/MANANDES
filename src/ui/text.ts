@@ -9,6 +9,7 @@ const PENDING_UI_TEXT: Record<string, string> = {
   'ui.hudStatus': 'TURN {turn}  ·  MOVES {moves}/{maxMoves}{load}  ·  HEARTS {hearts}/{maxHearts}  ·  LOOT {loot}  ·  seed {seed}',
   'ui.heavyLoad': ' (heavy load)',
   'ui.toastNoMoves': 'No moves left. SPACE ends the turn.',
+  'ui.toolNoTargets': 'No free tile in range for that.',
   'ui.lootGain': '+{n}',
   'ui.endStats': 'Loot: {loot}   ·   Turns: {turns}',
   'ui.endRetry': 'R  try again',

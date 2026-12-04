@@ -1,5 +1,4 @@
 import type Phaser from 'phaser';
-import { isWalkable } from '../core';
 import type { EntityKind, Grid, TileKind, Vec2 } from '../core/types';
 
 /** Placeholder rendering: tiles and entities as coloured rectangles. */
@@ -17,13 +16,14 @@ export const TILE_COLORS: Record<TileKind, number> = {
 /** Darker 1px edge on the top/left of every non-wall tile so the grid reads. */
 const GRID_LINE_COLOR = 0x2b2f44;
 
-export type MarkerKind = 'player' | 'enemy' | 'loot' | 'object';
+export type MarkerKind = 'player' | 'enemy' | 'loot' | 'object' | 'animal';
 
 export const MARKER_COLORS: Record<MarkerKind, number> = {
   player: 0x4cc9f0,
   enemy: 0xe63946,
   loot: 0xffd166,
   object: 0xbdbdbd,
+  animal: 0xf4f1de,
 };
 
 /**
@@ -35,13 +35,14 @@ const MARKER_SIZE: Record<MarkerKind, number> = {
   enemy: 14,
   loot: 6,
   object: 8,
+  animal: 6,
 };
 
 /** Draw order, back to front. */
-export const MARKER_ORDER: MarkerKind[] = ['loot', 'object', 'enemy', 'player'];
+export const MARKER_ORDER: MarkerKind[] = ['loot', 'object', 'animal', 'enemy', 'player'];
 
 export function markerKindOf(kind: EntityKind): MarkerKind {
-  return kind === 'animal' ? 'object' : kind;
+  return kind;
 }
 
 export interface Marker {
@@ -95,22 +96,6 @@ export function drawMarker(g: Phaser.GameObjects.Graphics, marker: Marker, origi
     size,
     size,
   );
-}
-
-/**
- * Walkable tiles within `range` steps (Manhattan, matching the engine's reach checks) of `center`,
- * excluding the centre. Display only — the engine decides whether a target is legal.
- */
-export function tilesWithin(grid: Grid, center: Vec2, range: number): Vec2[] {
-  const out: Vec2[] = [];
-  for (let dy = -range; dy <= range; dy++) {
-    for (let dx = -range; dx <= range; dx++) {
-      const d = Math.abs(dx) + Math.abs(dy);
-      const p = { x: center.x + dx, y: center.y + dy };
-      if (d > 0 && d <= range && isWalkable(grid, p)) out.push(p);
-    }
-  }
-  return out;
 }
 
 /** Translucent inset square on a tile, e.g. the hover path preview. */

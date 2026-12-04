@@ -37,7 +37,8 @@ export class ToolBar {
     }
   }
 
-  update(state: GameState, pack: ContentPack, selected: number | null): void {
+  /** `usable[i]` false dims slot i (engine offers no target for it right now). */
+  update(state: GameState, pack: ContentPack, selected: number | null, usable: boolean[]): void {
     const g = this.gfx;
     g.clear();
     for (let i = 0; i < LOADOUT_SLOTS; i++) {
@@ -49,7 +50,7 @@ export class ToolBar {
       g.fillRect(x, this.y, SLOT_W, SLOT_H);
       g.fillStyle(isSelected ? 0x1b3a2a : 0x1c1d2b);
       g.fillRect(x + 1, this.y + 1, SLOT_W - 2, SLOT_H - 2);
-      const empty = !slot || slot.usesLeft <= 0;
+      const empty = !slot || !usable[i];
       this.labels[i]!
         .setText(slot && tool ? `${i + 1} ${t(pack, tool.nameKey)}  ${t(pack, 'ui.usesLeft', { n: slot.usesLeft })}` : `${i + 1} -`)
         .setColor(isSelected ? '#c7f9cc' : empty ? '#4a4f68' : '#e0e1dd');

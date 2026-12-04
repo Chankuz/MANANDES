@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { loadContentPack } from '../content';
-import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo } from '../core';
+import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo, toolTargets } from '../core';
 import type { Action, ContentPack, Dir, GameEvent, GameState, Vec2 } from '../core/types';
 import { drawPathArrow, intentPath } from '../render/intents';
 import {
@@ -14,7 +14,6 @@ import {
   tileAtPixel,
   tileCenter,
   type MarkerKind,
-  tilesWithin,
 } from '../render/tiles';
 import { EndPanel } from '../ui/EndPanel';
 import { Hud } from '../ui/Hud';
@@ -83,6 +82,11 @@ export class GameScene extends Phaser.Scene {
     this.endPanel = new EndPanel(this, this.pack);
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onHover(p));
+    this.input.on('gameout', () => {
+      this.hoverTile = null;
+      this.refreshHoverPath();
+      this.drawOverlay();
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onClick(p));
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => this.onKey(ev));
 
@@ -152,12 +156,34 @@ export class GameScene extends Phaser.Scene {
     this.act({ kind: 'move', path: [{ x: player.pos.x + v.x, y: player.pos.y + v.y }] });
   }
 
-  /** Pressing the armed slot again (or Esc) disarms it. */
+  /** Pressing the armed slot again (or Esc) disarms it. A slot the engine offers no target for won't arm. */
   private selectSlot(slot: number | null): void {
+    if (slot !== null && slot !== this.selectedSlot && toolTargets(this.state, slot, this.pack).length === 0) {
+      this.hud.toast(this.slotReason(slot));
+      return;
+    }
     this.selectedSlot = slot === this.selectedSlot ? null : slot;
     this.refreshHoverPath();
-    this.toolBar.update(this.state, this.pack, this.selectedSlot);
+    this.updateToolBar();
     this.drawOverlay();
+  }
+
+  /**
+   * Why a slot has no targets. Slot-level problems (no uses, not implemented, action used) come before
+   * target checks in the engine, so they read the same for any target; if two different targets give
+   * different reasons, the slot itself is fine and there is just no legal tile in range.
+   */
+  private slotReason(slot: number): string {
+    const player = this.state.entities[this.state.player.entityId];
+    const at = (target: Vec2) => checkAction(this.state, { kind: 'useTool', slot, target }, this.pack);
+    const own = player ? at(player.pos) : null;
+    const far = at({ x: -1000, y: -1000 });
+    return own && own === far ? own : t(this.pack, 'ui.toolNoTargets');
+  }
+
+  private updateToolBar(): void {
+    const usable = this.state.player.loadout.map((_, i) => toolTargets(this.state, i, this.pack).length > 0);
+    this.toolBar.update(this.state, this.pack, this.selectedSlot, usable);
   }
 
   private onHover(p: Phaser.Input.Pointer): void {
@@ -261,9 +287,12 @@ export class GameScene extends Phaser.Scene {
     for (const e of Object.values(this.state.entities)) {
       this.display.set(e.id, { kind: markerKindOf(e.kind), pos: { ...e.pos } });
     }
+    if (this.selectedSlot !== null && toolTargets(this.state, this.selectedSlot, this.pack).length === 0) {
+      this.selectedSlot = null;
+    }
     this.refreshHoverPath();
     this.hud.update(this.state);
-    this.toolBar.update(this.state, this.pack, this.selectedSlot);
+    this.updateToolBar();
     this.drawOverlay();
     this.drawEntities();
     const result = heistResult(this.state);
@@ -305,13 +334,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Exactly the engine's legal targets for the armed slot. */
   private drawToolRange(g: Phaser.GameObjects.Graphics): void {
     if (this.selectedSlot === null) return;
-    const toolId = this.state.player.loadout[this.selectedSlot]?.toolId;
-    const tool = this.pack.tools.find((t) => t.id === toolId);
-    const player = this.state.entities[this.state.player.entityId];
-    if (!tool || !player) return;
-    for (const p of tilesWithin(this.state.grid, player.pos, tool.range)) {
+    for (const p of toolTargets(this.state, this.selectedSlot, this.pack)) {
       drawTileHighlight(g, p, this.origin, TOOL_COLOR, samePos(p, this.hoverTile) ? 0.75 : 0.25);
     }
   }
