@@ -23,6 +23,7 @@ Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtim
 5. **Awareness:** `unaware → suspicious (investigate) → alert (chase)`.
 6. **Heat** is 0..100 for the whole level.
 7. **Reaction rules are data** (`rules.json`): `trigger` + `when` (tag queries on source/target, distance, awareness, fromBehind) → `then` (list of `Effect`). Higher `priority` runs first; `nullify` cancels lower-priority rules for the same pair (e.g. bees vs shield).
+   **Dedupe (decided 2026-12-04, answers K-to-E-rules-decoy-animals):** within one step, if several rules would apply the same effect `kind` to the same entity, apply it once — highest `priority` wins, ties go to the rule listed first in `rules.json`.
 8. **Tags** are a closed list (`TAGS` in types.ts): tool tags, enemy traits, and identity tags such as `guard`, `canine`, `chicken`. New tag = contracts change.
 9. **Rooms** are ASCII; default legend in `schema.ts` (`#` wall, `.` floor, `+` door, `<` entry, `>` exit, `V` vault, `P` player, `$` loot, `g` mallGuard, `c` cctvCamera, `k` counterClerk). A template may add chars via `legend`.
 10. **Countermeasures** are the 6 fixed ids in `COUNTERMEASURE_IDS`; each one declares which `ProfileFeature` it counters and its effects on room generation.
@@ -31,7 +32,7 @@ Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtim
 
 ## The 8 core reaction rules → RuleDef sketch
 
-For K and E to agree on. Only #2 exists in `rules.json` so far.
+For K and E to agree on. In `rules.json` so far: #1 (`decoyDrawsAnimals` + `animalsFindDecoy`, one per placement order) and #2 (`noiseDrawsGuards`).
 
 | # | Design rule | trigger | when | then |
 |---|---|---|---|---|

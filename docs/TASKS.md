@@ -25,7 +25,7 @@ Status: `todo` → `doing` → `review` → `done` · Current tier: **Tier 0** �
 
 ## Backlog — week 2 (not started; Lead will split into tasks on 11 Dec)
 
-- E: reaction-rule engine reading `rules.json` — core rule #1 (animal → decoy lure) is not in data yet (K-01 note); K adds the remaining 7 RuleDefs alongside.
+- E: reaction-rule engine reading `rules.json` — rule #1 is now data (`decoyDrawsAnimals`, `animalsFindDecoy`); see `docs/handoff/K-to-E-rules-decoy-animals.md` (dedupe answered in CONTRACTS.md §7). K adds rules #3–#8 alongside.
 - E: `spawnDecoy` (scarecrow) + `spawnAnimals` (chickens) tool effects.
 - K: `cctvCamera` + `counterClerk` enemy defs so rooms can use the `c` / `k` legend chars.
 
