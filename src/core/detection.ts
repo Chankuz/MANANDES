@@ -6,7 +6,7 @@
  *   Heat rises by the enemy's heatOnSpot — except a stationaryAlarm (clerk), whose heat comes when
  *   its announced 'alarm' is pressed in the enemy phase. Awareness climbs one level per spotting:
  *   unaware → suspicious (investigate the player's tile) → alert (chase the player). Cameras
- *   ('rotate') only raise heat. Changed intents are re-announced via ctx.replan / intentChanged.
+ *   ('rotate') and cleaner bots only raise heat. Changed intents are re-announced via ctx.replan / intentChanged.
  * - A decoy (scarecrow) in a guard's cone → the guard is lured to it for the decoy tool's
  *   `params.turns` ("stares it down"); the lure outranks chasing — the scarecrow always wins.
  */
@@ -24,7 +24,7 @@ function spot(ctx: StepCtx, e: Entity, def: EnemyDef): void {
   ctx.spotted.add(e.id);
   events.push({ kind: 'spotted', byId: e.id, targetId: s.player.entityId });
   s.stats.timesSpotted += 1;
-  if (def.behaviour === 'rotate') {
+  if (def.behaviour === 'rotate' || def.behaviour === 'cleaner') {
     raiseHeat(s, def.heatOnSpot, events);
     return;
   }

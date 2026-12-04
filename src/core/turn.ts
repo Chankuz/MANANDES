@@ -17,17 +17,18 @@ import { runAnimalPhase } from './animals';
 import { fireRules } from '../rules/engine';
 import { MOTION_SENSOR } from './countermeasures';
 import { newCtx, type StepCtx } from './ctx';
+import { enemyDefOf } from './defs';
 import { checkSight } from './detection';
 import { raiseHeat } from './heat';
 import { emitNoises } from './noise';
 import { recordRouteChoice } from './route';
-import { planIntents, runEnemyPhase, syncIntents } from './enemies';
+import { SCENT, planIntents, runEnemyPhase, syncIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos, tileAt } from './grid';
 import { districtOf, stepsPerTurn } from './heist';
 import { createRng } from './rng';
 import { applyPush, applyUseTool, checkPush, checkUseTool, toolTargets } from './tools';
 import { DIRS, type Action, type ContentPack, type Entity, type GameEvent, type GameState, type Phase, type StepResult, type Vec2 } from './types';
-import { isBlocked, playerEntity } from './world';
+import { enemiesOf, isBlocked, playerEntity } from './world';
 
 export class IllegalActionError extends Error {
   constructor(
@@ -146,10 +147,39 @@ export function legalActions(state: GameState, pack: ContentPack): Action[] {
 const SENSOR_NOISE_RADIUS = 4;
 const SENSOR_HEAT = 10;
 function stepOnSensor(ctx: StepCtx, p: Vec2): void {
-  if (!ctx.s.tileEffects.some((t) => t.sourceId === MOTION_SENSOR && samePos(t.pos, p))) return;
+  if (!ctx.s.tileEffects.some((t) => t.tags.includes('sensor') && samePos(t.pos, p))) return;
   const ping: Entity = { id: `${MOTION_SENSOR}:${p.x},${p.y}`, kind: 'object', defId: MOTION_SENSOR, pos: { ...p }, facing: 'S', tags: ['noise'], statuses: [] };
   raiseHeat(ctx.s, SENSOR_HEAT, ctx.events);
   emitNoises(ctx, [{ entity: ping, radius: SENSOR_NOISE_RADIUS }]);
+}
+
+/** Scent trail for dogs: the player's last `scentTrail` tiles, only while a scent enemy is around. */
+function leaveScent(ctx: StepCtx, from: Vec2): void {
+  const { s, pack } = ctx;
+  const trail = Math.max(
+    0,
+    ...enemiesOf(s).map((e) => {
+      const def = enemyDefOf(s, pack, e.defId);
+      return def?.behaviour === 'scent' ? (def.params?.scentTrail ?? 0) : 0;
+    }),
+  );
+  if (trail <= 0) return;
+  s.tileEffects.push({ pos: { ...from }, tags: [], turnsLeft: null, sourceId: SCENT });
+  const scent = s.tileEffects.filter((t) => t.sourceId === SCENT);
+  const drop = new Set(scent.slice(0, Math.max(0, scent.length - trail)));
+  s.tileEffects = s.tileEffects.filter((t) => !drop.has(t));
+}
+
+/** Laser gates: walking through one while it is on trips it ('spotted' + its heatOnSpot). */
+function tripLaser(ctx: StepCtx, p: Vec2): void {
+  const { s, pack, events } = ctx;
+  for (const e of enemiesOf(s)) {
+    if (!e.tags.includes('laser') || !samePos(e.pos, p) || e.statuses.some((st) => st.kind === 'disabled') || ctx.spotted.has(e.id)) continue;
+    ctx.spotted.add(e.id);
+    events.push({ kind: 'spotted', byId: e.id, targetId: s.player.entityId });
+    s.stats.timesSpotted += 1;
+    raiseHeat(s, enemyDefOf(s, pack, e.defId)?.heatOnSpot ?? 0, events);
+  }
 }
 
 /** Take one loot pile: adds to carried value and stats, removes the entity. */
@@ -181,7 +211,9 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
         for (const e of Object.values(s.entities)) {
           if (e.kind === 'loot' && samePos(e.pos, to)) takeLoot(s, e, events);
         }
+        leaveScent(ctx, from);
         stepOnSensor(ctx, to);
+        tripLaser(ctx, to);
         recordRouteChoice(s, to);
         checkSight(ctx); // walking through a cone gets you seen
       }

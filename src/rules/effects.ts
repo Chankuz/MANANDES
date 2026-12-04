@@ -10,7 +10,7 @@ import type { StepCtx } from '../core/ctx';
 import { enemyDefOf } from '../core/defs';
 import { DIR_VEC, addVec, isWalkable } from '../core/grid';
 import { raiseHeat } from '../core/heat';
-import { findPath } from '../core/pathing';
+import { pathFor } from '../core/pathing';
 import type { Effect, Entity, Status, Vec2 } from '../core/types';
 import { entitiesAt, isKnockedOut } from '../core/world';
 import { subjectOf } from './match';
@@ -29,7 +29,7 @@ function addStatus(ctx: StepCtx, who: Entity, status: Status): void {
 /** Enemy becomes suspicious and announces an investigate intent toward `at` (emits intentChanged now). */
 export function investigate(ctx: StepCtx, enemy: Entity, at: Vec2): boolean {
   if (enemy.kind !== 'enemy' || isKnockedOut(enemy)) return false;
-  const path = findPath(ctx.s, enemy.pos, at);
+  const path = pathFor(ctx.s, enemy, at);
   if (!path) return false;
   if (enemy.awareness === 'unaware') {
     ctx.events.push({ kind: 'awarenessChanged', entityId: enemy.id, from: 'unaware', to: 'suspicious' });
