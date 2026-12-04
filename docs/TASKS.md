@@ -13,8 +13,8 @@ Status: `todo` → `doing` → `review` → `done` · Current tier: **Tier 0** �
 | L-02 | Contracts v0 + schema | L | done | L-01 | typecheck passes, CONTRACTS.md complete |
 | E-01 | Seeded RNG (`src/core/rng.ts`, implements `Rng`) + grid from a `RoomTemplate` + turn loop (≤3 steps + 1 action, then `endTurn`) | E | doing | L-02 | tests: 4-step move rejected; second action in a turn rejected; same seed ⇒ same state |
 | E-02 | One guard: patrol + intent shown before moving | E | todo | E-01 | test: over 100 seeds the guard's executed move equals its announced intent every turn |
-| C-01 | Phaser config 640×360, pixelArt, integer scaling on resize | C | doing | L-01 | grid visible, not blurry; resizing the window stays crisp (screenshot in PR/LOG) |
-| C-02 | Draw grid, click/WASD to move, show intent arrows (placeholder rectangles) | C | todo | E-02, C-01 | playable: walk one turn, the guard moves along its arrow |
+| C-01 | Phaser config 640×360, pixelArt, integer scaling on resize | C | done | L-01 | grid visible, not blurry; resizing the window stays crisp (screenshot in PR/LOG) |
+| C-02 | Draw grid, click/WASD to move, show intent arrows (placeholder rectangles); build from engine `newHeist` state and retire `previewRoom()` (no second ASCII parser in render) | C | todo | E-02, C-01 | playable: walk one turn, the guard moves along its arrow |
 | K-01 | Sample data: mall guard, scarecrow, chickens + 3 ASCII rooms | K | done | L-02 | `npm run validate:content` passes |
 | Q-01 | Headless runner + first bot + Playwright smoke test (replace stubs in `tools/bot/run.ts`, `tests/e2e/run.ts`) | Q | todo | E-02 | bot finishes a small run on 50 seeds; smoke test fails on any console error and passes on main |
 | A-01 | Script comparing FLUX.2 klein 4B vs Z-Image Turbo with one prompt set | A | todo | — (machine idle) | 5 images per model + rows in ASSETS.md |
