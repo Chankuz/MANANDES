@@ -18,6 +18,23 @@ export function packWithRooms(...rows: string[][]): ContentPack {
   return validateContentPack({ ...basePack(), rooms });
 }
 
+/**
+ * Fixed test layout, independent of src/content/rooms.json (content may change at any time).
+ * Player spawns at (0,3) on the entry tile, (0,2)/(0,4) are walls; guard mid-corridor at (3,2);
+ * one loot at (7,4).
+ */
+export const LOBBY_FIXTURE = [
+  '###########',
+  '#.........#',
+  '#..g......#',
+  'P.........>',
+  '#......$..#',
+  '#.........#',
+  '###########',
+];
+
+export const lobbyPack = (): ContentPack => packWithRooms(LOBBY_FIXTURE);
+
 /** The real content pack with every room made a branch floor-0 start room (or only the named ones). */
 export function realRoomsAsStarts(...ids: string[]): ContentPack {
   const base = basePack();
