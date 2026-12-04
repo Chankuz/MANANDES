@@ -13,6 +13,7 @@
  * queryEffects() is the side-effect-free variant for checks such as sight lines.
  */
 import type { StepCtx } from '../core/ctx';
+import { ignoredTags } from '../core/defs';
 import type { ContentPack, Effect, Entity, RuleDef, RuleTrigger } from '../core/types';
 import { applyEffect } from './effects';
 import { conditionMatches, subjectOf } from './match';
@@ -71,10 +72,16 @@ export function fireRules(ctx: StepCtx, trigger: RuleTrigger, pairs: RulePair[])
   const rules = rulesFor(ctx.pack, trigger);
   if (rules.length === 0) return nullified;
 
+  // countermeasure 'ignoreTag': enemies ignore things carrying that tag (either side of the pair)
+  const ignored = ignoredTags(ctx.s, ctx.pack);
+  const ignores = (a: Entity, b: Entity | undefined) =>
+    !!b && a.kind === 'enemy' && b.tags.some((t) => ignored.has(t));
+
   const matches: Match[] = [];
   let order = 0;
   for (const { source, targets } of pairs) {
     for (const target of [...targets.filter((t) => t.id !== source.id), undefined]) {
+      if (ignores(source, target) || (target && ignores(target, source))) continue;
       for (const { rule, index } of matchPair(rules, source, target)) {
         matches.push({ rule, index, source, target, order: order++ });
         if (target && rule.then.some((e) => e.kind === 'nullify')) nullified.add(`${source.id}>${target.id}`);

@@ -12,6 +12,7 @@
  */
 import { investigate, lure } from '../rules/effects';
 import type { StepCtx } from './ctx';
+import { enemyDefOf } from './defs';
 import { samePos } from './grid';
 import { raiseHeat } from './heat';
 import { sightTiles } from './sight';
@@ -53,7 +54,7 @@ export function checkSight(ctx: StepCtx): void {
   const player = playerEntity(s);
   const decoys = Object.values(s.entities).filter((d) => d.kind === 'object' && d.tags.includes('decoy'));
   for (const e of enemiesOf(s)) {
-    const def = pack.enemies.find((d) => d.id === e.defId);
+    const def = enemyDefOf(s, pack, e.defId);
     if (!def || def.sightRange <= 0) continue;
     const seen = sightTiles(s, pack, e.id);
     if (seen.length === 0) continue;
