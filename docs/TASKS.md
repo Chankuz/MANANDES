@@ -40,7 +40,7 @@ Order within each owner is top-down. Contracts are v1 (`lootValue`, `greedThresh
 | K-05 | Rooms toward 10–12 total, incl. ≥2 more `start` rooms; may use new enemy chars via `legend` (e.g. `d` policeDog) | K | done | K-02 | `validate:content` passes; ≥3 start rooms; Q's `--all-rooms` bot run has 0 errors |
 | K-06 | All 6 countermeasures + dossier lines + `ui.*` lines C needs (controls hint, unreachable toast, caught, won/lost) | K | done | — | `validate:content` passes; 6 countermeasures |
 | C-03 | Tool bar: keys 1–3 select a loadout slot, highlight tiles within `ToolDef.range`, click sends `useTool`; show uses left; engine errors shown via toast | C | done | — | `npm run e2e` passes; screenshot with a slot selected |
-| C-04 | Caught / hearts / won / lost feedback: react to `caught`, `phaseChanged`; simple end panel with R to retry; auto-pickup feedback (floating number) | C | doing | E-03, E-04 | `npm run e2e` passes; screenshots of caught + won |
+| C-04 | Caught / hearts / won / lost feedback: react to `caught`, `phaseChanged`; simple end panel with R to retry; auto-pickup feedback (floating number) | C | done | E-03, E-04 | `npm run e2e` passes; screenshots of caught + won |
 | C-05 | Move hardcoded UI strings to `text.json` `ui.*` keys | C | done | K-06 | no user-facing string literals in `src/scenes`/`src/ui` except debug |
 | Y-01 | Save adapter: `SaveFile` load/save via localStorage behind try/catch, in-memory fallback, `schemaVersion` check + default save | Y | done | — | tests (vitest, fake storage): throwing storage still works; wrong schemaVersion ⇒ default; round-trip |
 | Y-02 | Player profile: fold a `HeistResult` into `PlayerProfile`; derived features per `ProfileFeature` (route repeat, stealth, animal use, terrain use, blind spots, loud/greedy) as 0..1 scores | Y | done | Y-01 | tests with hand-made HeistResults |
@@ -52,10 +52,12 @@ Order within each owner is top-down. Contracts are v1 (`lootValue`, `greedThresh
 | Y-04 | Dossier + text picker (pure): `buildDossierEntry(save, result, chosen, pack, rng)` → `DossierEntry` (headline + lines picked from `text.json` pools by `when` tags derived from profile features, outcome and countermeasures, e.g. `cm:<id>`); `pickBark(pack, tags, rng)`; `bankLetterFor(debtBefore, debtAfter, pack)` | Y | doing | K-08 tags (use content-notes) | tests: deterministic per seed; each chosen countermeasure contributes ≥1 dossier line; fallback line when no tag matches |
 | E-08 | Apply countermeasures in `newHeist` (`HeistOptions.countermeasures` → `CountermeasureDef.effects`: addEnemies / addSensors / ignoreTag / modifyEnemy) + emit nothing new; `HeistStats` fields filled (routeChoices, toolUses, tagUses, noise, timesSpotted, maxHeat) so the city learns from real numbers | E | todo | E-07 | tests per effect kind; bot 0 errors with random countermeasure pairs |
 | C-06 | Campaign flow: load save → choose countermeasures (city) → heist → fold result + update bandit + save → summary screen (debt, dossier entry, headline) → next heist; judge mode: "load sample dossier" ×3 on the title screen; grace-mode toggle | C | todo | Y-04, E-08 | e2e: play to won/lost, summary shows debt change + headline; judge sample changes the chosen countermeasures |
+| K-09 | Second batch of UI keys from C-04 in `docs/handoff/C-to-K-ui-keys.md` (`ui.heavyLoad`, `ui.lootGain`, `ui.endStats`, `ui.endRetry`, + `ui.hudStatus` placeholders) | K | doing | — | `validate:content` passes; handoff renamed to `done-` again |
 | Q-03 | Bot invariants for catching/greed/win (hearts never < 0, phase transitions valid); sneaky + chaotic bots once tools exist | Q | todo | E-05 | `npm run bot -- --seeds 100 --all-rooms` 0 errors, deterministic |
 
 ## Bugs (QA files them here, tagged with the owner)
 
 | ID | Bug | Owner | Status | Seed / repro |
 |---|---|---|---|---|
+| B-02 | `stats.turns` is one behind `state.turn` when the heist is won (HUD/end panel show 5, engine stats 4) | E | todo | seed 7, lobbySimple, walk to `>` with loot (C-04 note). Fix so `HeistResult.stats.turns` = turns actually played |
 | B-01 | No favicon → Chrome logs a 404 console error on every load; e2e allow-lists `/favicon.ico` | C, Q | done | any seed; `npm run e2e` with the allow-list removed. Fix: `<link rel="icon" href="data:,">` in index.html, then Q removes the allow-list |
