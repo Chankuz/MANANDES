@@ -10,7 +10,7 @@ import { DIRS, type ContentPack, type Entity, type GameState, type ToolDef, type
 import { isBlocked, playerEntity } from './world';
 
 /** Tool effects the engine implements so far; other tools are rejected with a clear reason. */
-const IMPLEMENTED: ReadonlySet<ToolEffect> = new Set<ToolEffect>(['spawnAnimals']);
+const IMPLEMENTED: ReadonlySet<ToolEffect> = new Set<ToolEffect>(['spawnAnimals', 'spawnDecoy']);
 
 function slotTool(state: GameState, slot: number, pack: ContentPack): { tool?: ToolDef; reason?: string } {
   const s = state.player.loadout[slot];
@@ -28,6 +28,10 @@ function targetProblem(state: GameState, tool: ToolDef, target: Vec2): string | 
   if (samePos(me, target)) return 'cannot target your own tile';
   if (!isWalkable(state.grid, target)) return 'target is not walkable';
   if (isBlocked(state, target)) return 'target is occupied';
+  // a placed object needs an empty tile (no loot or animals under it)
+  if (tool.effect === 'spawnDecoy' && Object.values(state.entities).some((e) => samePos(e.pos, target))) {
+    return 'target is occupied';
+  }
   return null;
 }
 
@@ -79,6 +83,23 @@ function spawnTiles(state: GameState, from: Vec2, count: number): Vec2[] {
   return out;
 }
 
+/**
+ * A new obstacle at `p`: any enemy whose announced path goes through it stops before it instead.
+ * Intent is a promise, so the shortened intent is re-announced now ('intentChanged').
+ */
+function cutPathsAt(ctx: StepCtx, p: Vec2): void {
+  for (const e of Object.values(ctx.s.entities)) {
+    const intent = e.intent;
+    if (e.kind !== 'enemy' || !intent || !('path' in intent)) continue;
+    const i = intent.path.findIndex((q) => samePos(q, p));
+    if (i < 0) continue;
+    intent.path = intent.path.slice(0, i);
+    ctx.events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(intent) });
+  }
+}
+
+const othersThan = (s: GameState, e: Entity) => Object.values(s.entities).filter((o) => o.id !== e.id);
+
 /** Apply a validated useTool. Uses the turn's action and one use of the slot. */
 export function applyUseTool(ctx: StepCtx, slot: number, target: Vec2): void {
   const { s, pack, events } = ctx;
@@ -107,14 +128,31 @@ export function applyUseTool(ctx: StepCtx, slot: number, target: Vec2): void {
         s.entities[e.id] = e;
         events.push({ kind: 'spawned', entity: structuredClone(e) });
       }
-      const others = (e: Entity) => Object.values(s.entities).filter((o) => o.id !== e.id);
-      fireRules(ctx, 'onPlace', spawned.map((e) => ({ source: e, targets: others(e) })));
+      fireRules(ctx, 'onPlace', spawned.map((e) => ({ source: e, targets: othersThan(s, e) })));
       // releasing them is loud: one burst per animal, counted once in the player's noise stat
       const radius = tool.params?.noiseRadius ?? 0;
       if (radius > 0) {
         s.stats.noise += radius;
         emitNoises(ctx, spawned.map((entity) => ({ entity, radius })));
       }
+      break;
+    }
+    case 'spawnDecoy': {
+      const lifetime = tool.params?.turns;
+      const decoy: Entity = {
+        id: `${tool.id}-t${s.turn}`,
+        kind: 'object',
+        defId: tool.id,
+        pos: { ...target },
+        facing: 'S',
+        tags: [...tool.tags],
+        statuses: [],
+        ...(lifetime !== undefined ? { lifetime } : {}),
+      };
+      s.entities[decoy.id] = decoy;
+      events.push({ kind: 'spawned', entity: structuredClone(decoy) });
+      cutPathsAt(ctx, decoy.pos);
+      fireRules(ctx, 'onPlace', [{ source: decoy, targets: othersThan(s, decoy) }]);
       break;
     }
     default:

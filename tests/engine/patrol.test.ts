@@ -87,7 +87,7 @@ describe('intent is a promise', () => {
     let investigated = 0;
     for (let seed = 0; seed < 100; seed++) {
       const rng = createRng(seed * 7919 + 1);
-      let s = newHeist(pack, opts(seed));
+      let s = newHeist(pack, opts(seed, { loadout: ['chickens', 'scarecrow'] }));
       while (s.turn <= 20 && s.phase === 'player') {
         const legal = legalActions(s, pack);
         const action = legal[rng.int(0, legal.length - 1)]!;
