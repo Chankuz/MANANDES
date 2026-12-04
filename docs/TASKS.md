@@ -56,11 +56,13 @@ Order within each owner is top-down. Contracts are v1 (`lootValue`, `greedThresh
 | E-11 | Heist structure: 3 floors × rooms from `roomsPerFloor`, room-to-room via `>` (`roomCleared` event), vault room on the last floor, `openVault` → escape countdown (`escapeTurns`) with reinforcements by heat, exit on a different tile than entry | E | todo | E-10 | a full heist is playable by the bot end to end; bot reports avg heist length |
 | C-06 | Campaign flow: load save → choose countermeasures (city) → heist → fold result + update bandit + save → summary screen (debt, dossier entry, headline) → next heist; judge mode: "load sample dossier" ×3 on the title screen; grace-mode toggle | C | todo | Y-04, E-08 | e2e: play to won/lost, summary shows debt change + headline; judge sample changes the chosen countermeasures |
 | K-09 | Second batch of UI keys from C-04 in `docs/handoff/C-to-K-ui-keys.md` (`ui.heavyLoad`, `ui.lootGain`, `ui.endStats`, `ui.endRetry`, + `ui.hudStatus` placeholders) | K | done | — | `validate:content` passes; handoff renamed to `done-` again |
+| C-07 | Reconcile HUD with K-09: one status line using `ui.hudStatus` (`{maxMoves}`, `{load}`, `{loot}` filled), drop the `ui.hudLoad` second line, remove fallbacks for keys K-09 added; trim `C-to-K-ui-keys-2.md` to keys still missing (`ui.toolNoTargets`) | C | doing | — | no fallback used except listed missing keys; e2e passes; screenshot |
 | Q-03 | Bot invariants for catching/greed/win (hearts never < 0, phase transitions valid); sneaky + chaotic bots once tools exist | Q | todo | E-05 | `npm run bot -- --seeds 100 --all-rooms` 0 errors, deterministic |
 
 ## Bugs (QA files them here, tagged with the owner)
 
 | ID | Bug | Owner | Status | Seed / repro |
 |---|---|---|---|---|
+| B-03 | Greed is unreachable: max loot in a start room is 298 < first threshold 300 (C-03b, 2000 seeds). Expected to resolve with E-11 multi-room heists; re-check then before changing thresholds | E / Q | todo | any seed, single-room heist |
 | B-02 | `stats.turns` is one behind `state.turn` when the heist is won (HUD/end panel show 5, engine stats 4) | E | todo | seed 7, lobbySimple, walk to `>` with loot (C-04 note). Fix so `HeistResult.stats.turns` = turns actually played |
 | B-01 | No favicon → Chrome logs a 404 console error on every load; e2e allow-lists `/favicon.ico` | C, Q | done | any seed; `npm run e2e` with the allow-list removed. Fix: `<link rel="icon" href="data:,">` in index.html, then Q removes the allow-list |
