@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { isWalkable } from '../core';
 import type { EntityKind, Grid, TileKind, Vec2 } from '../core/types';
 
 /** Placeholder rendering: tiles and entities as coloured rectangles. */
@@ -94,6 +95,22 @@ export function drawMarker(g: Phaser.GameObjects.Graphics, marker: Marker, origi
     size,
     size,
   );
+}
+
+/**
+ * Walkable tiles within `range` steps (Manhattan, matching the engine's reach checks) of `center`,
+ * excluding the centre. Display only — the engine decides whether a target is legal.
+ */
+export function tilesWithin(grid: Grid, center: Vec2, range: number): Vec2[] {
+  const out: Vec2[] = [];
+  for (let dy = -range; dy <= range; dy++) {
+    for (let dx = -range; dx <= range; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy);
+      const p = { x: center.x + dx, y: center.y + dy };
+      if (d > 0 && d <= range && isWalkable(grid, p)) out.push(p);
+    }
+  }
+  return out;
 }
 
 /** Translucent inset square on a tile, e.g. the hover path preview. */
