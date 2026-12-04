@@ -6,7 +6,7 @@
  * 1. smoke (production build): `npm run build`, `vite preview :4180`, wait for the canvas, press
  *    keys, click tiles, resize. Scene-agnostic: only assumes one <canvas> and that input must not crash.
  * 2. turn (dev server): `vite :4181`, read the dev-only `window.__btb.state()` and assert that
- *    D moves the player one tile east and Space advances the turn by exactly one.
+ *    a WASD step onto a free neighbour uses 1 move and Space advances the turn by exactly one.
  *
  * Both open `?seed=1` so failures reproduce. Flags: --skip-build (reuse dist/), --headed.
  */
@@ -149,6 +149,49 @@ function snap(page: Page): Promise<Snap | null> {
   });
 }
 
+/** WASD key → step vector, matching GameScene's KEY_DIRS. */
+const STEP_KEYS: [string, number, number][] = [
+  ['w', 0, -1],
+  ['d', 1, 0],
+  ['s', 0, 1],
+  ['a', -1, 0],
+];
+
+interface StepTarget {
+  key: string;
+  to: { x: number; y: number };
+  tile: string;
+}
+
+/**
+ * A walkable (floor, door or exit), unoccupied orthogonal neighbour of the player and the key that
+ * steps onto it, or null. Floor is preferred so the step has no side effects (doors/exits may
+ * trigger room logic later). The state is copied out of the page and searched here, because
+ * tsx/esbuild adds a `__name` helper to named inner functions that does not exist in the page.
+ */
+async function freeNeighbour(page: Page): Promise<StepTarget | null> {
+  const s = await page.evaluate(() => {
+    const st = (window as Window & { __btb?: { state(): GameState } }).__btb?.state();
+    return st ? (JSON.parse(JSON.stringify(st)) as GameState) : null;
+  });
+  const p = s?.entities[s.player.entityId];
+  if (!s || !p) return null;
+  const { width, height, tiles } = s.grid;
+  const occupied = (x: number, y: number) =>
+    s.tileEffects.some((t) => t.blocksMovement && t.pos.x === x && t.pos.y === y) ||
+    Object.values(s.entities).some((e) => (e.kind === 'enemy' || e.kind === 'object') && e.pos.x === x && e.pos.y === y);
+  for (const wanted of ['floor', 'door', 'exit']) {
+    for (const [key, dx, dy] of STEP_KEYS) {
+      const x = p.pos.x + dx;
+      const y = p.pos.y + dy;
+      if (x < 0 || y < 0 || x >= width || y >= height) continue;
+      const tile = tiles[y * width + x];
+      if (tile === wanted && !occupied(x, y)) return { key, to: { x, y }, tile };
+    }
+  }
+  return null;
+}
+
 /** Polls state until `ok` holds or the timeout ends; returns the last snapshot either way. */
 async function waitForSnap(page: Page, ok: (s: Snap) => boolean, timeoutMs: number): Promise<Snap | null> {
   const deadline = Date.now() + timeoutMs;
@@ -188,12 +231,21 @@ async function turnCheck(browser: Browser): Promise<void> {
   log(`turn: start ${fmt(s0)}`);
   if (s0.phase !== 'player' || s0.movesLeft < 1) problems.push(`[turn] bad start state: ${fmt(s0)}`);
 
-  // seed 1 = lobbySimple, player on the west entry with open floor to the east.
-  const moved = await pressUntil(page, 'd', (s) => s.pos.x === s0.pos.x + 1 && s.pos.y === s0.pos.y);
-  if (!moved || moved.pos.x !== s0.pos.x + 1 || moved.movesLeft !== s0.movesLeft - 1) {
-    problems.push(`[turn] D should move 1 tile east and use 1 move: before ${fmt(s0)}, after ${fmt(moved)}`);
+  // Layout-independent: step onto any free orthogonal neighbour, whatever the room or start.
+  const step = await freeNeighbour(page);
+  if (!step) {
+    log('turn: no free neighbour next to the player — skipping the move assert');
   } else {
-    log(`turn: after D ${fmt(moved)}`);
+    const at = (s: Snap) => s.pos.x === step.to.x && s.pos.y === step.to.y;
+    const moved = await pressUntil(page, step.key, at);
+    if (!moved || !at(moved) || moved.movesLeft !== s0.movesLeft - 1) {
+      problems.push(
+        `[turn] ${step.key.toUpperCase()} should move to ${step.to.x},${step.to.y} (${step.tile}) and use 1 move: ` +
+          `before ${fmt(s0)}, after ${fmt(moved)}`,
+      );
+    } else {
+      log(`turn: after ${step.key.toUpperCase()} ${fmt(moved)}`);
+    }
   }
 
   const ended = await pressUntil(page, 'Space', (s) => s.turn !== s0.turn);
