@@ -13,9 +13,13 @@
  *
  * step() never mutates its input: it works on a structuredClone.
  */
+import { runAnimalPhase } from './animals';
+import type { StepCtx } from './ctx';
 import { runEnemyPhase, planIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos, tileAt } from './grid';
 import { districtOf, stepsPerTurn } from './heist';
+import { createRng } from './rng';
+import { applyUseTool, checkUseTool, toolTargets } from './tools';
 import { DIRS, type Action, type ContentPack, type Entity, type GameEvent, type GameState, type Phase, type StepResult, type Vec2 } from './types';
 import { isBlocked, playerEntity } from './world';
 
@@ -46,7 +50,7 @@ function checkMovePath(state: GameState, path: Vec2[]): string | null {
 }
 
 /** Why `action` is illegal in `state`, or null if it is legal. Same checks step() uses. */
-export function checkAction(state: GameState, action: Action, _pack: ContentPack): string | null {
+export function checkAction(state: GameState, action: Action, pack: ContentPack): string | null {
   if (state.phase !== 'player') return `it is the ${state.phase} phase, not the player phase`;
   switch (action.kind) {
     case 'endTurn':
@@ -65,6 +69,7 @@ export function checkAction(state: GameState, action: Action, _pack: ContentPack
       return null;
     }
     case 'useTool':
+      return checkUseTool(state, action.slot, action.target, pack);
     case 'push':
     case 'openVault':
       return 'not implemented in the engine yet';
@@ -99,7 +104,8 @@ export function pathTo(state: GameState, target: Vec2): Vec2[] | null {
 }
 
 /**
- * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, endTurn.
+ * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, useTool (slot asc,
+ * targets row-major), endTurn.
  * Multi-step moves are also legal in step() but are not enumerated here (they are just
  * sequences of single steps); use pathTo for those.
  */
@@ -118,6 +124,9 @@ export function legalActions(state: GameState, pack: ContentPack): Action[] {
       const a: Action = { kind: 'pickup', targetId: e.id };
       if (e.kind === 'loot' && checkAction(state, a, pack) === null) actions.push(a);
     }
+    state.player.loadout.forEach((_, slot) => {
+      for (const target of toolTargets(state, slot, pack)) actions.push({ kind: 'useTool', slot, target });
+    });
   }
   actions.push({ kind: 'endTurn' });
   return actions;
@@ -139,6 +148,7 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
   const s = structuredClone(state);
   const events: GameEvent[] = [];
   const player = playerEntity(s);
+  const ctx: StepCtx = { s, pack, events, rng: createRng(s.rngState), applied: new Set() };
 
   switch (action.kind) {
     case 'move':
@@ -164,10 +174,15 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       s.player.actionUsed = true;
       break;
 
+    case 'useTool':
+      applyUseTool(ctx, action.slot, action.target);
+      break;
+
     case 'endTurn':
       s.phase = 'enemy';
       events.push({ kind: 'phaseChanged', from: 'player', to: 'enemy' });
       runEnemyPhase(s, pack, events);
+      if ((s.phase as Phase) !== 'lost') runAnimalPhase(ctx);
       s.stats.turns += 1;
       if ((s.phase as Phase) === 'lost') break; // caught with no hearts left; phaseChanged already emitted
       s.turn += 1;
@@ -183,5 +198,6 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       // checkAction already rejected everything else.
       throw new IllegalActionError('unhandled action', action);
   }
+  s.rngState = ctx.rng.state();
   return { state: s, events };
 }

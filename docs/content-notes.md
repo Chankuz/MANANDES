@@ -20,6 +20,14 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `lobbySimple` (room, start/tutorial, 11×7) — one guard patrols an open row; straight walk P→exit, 2 loot off the path. Teaches intent reading.
 - `tellerHall` (room, normal, 17×9) — wall with a door splits the hall; 2 guards (one per half), loot in the 4 corners. Rewards lures that pull a guard off the door.
 - `depositBoxes` (room, normal, 19×11) — enter bottom, exit top via a 1-wide corridor a guard patrols; box blocks give cover. Counters rushing the exit; wants a decoy or noise to clear the corridor.
+- `staffEntrance` (room, start, 13×7) — two halves joined by one door; the guard's patrol row runs through it. Teaches timing a gap.
+- `atmLobby` (room, start, 15×8) — first camera (`c`) in the open, guard behind a block. Teaches the hay bale vs camera (rule #4).
+- `cashierRow` (room, normal, floors 0–1, 19×9) — 3 counter clerks behind a counter with gaps, loot behind them, a guard in the hall. Counters greed; wants a decoy or sneaking.
+- `breakRoom` (room, normal, floors 0–1, 15×9) — cleaner bot (`b`) in the top room, guard patrolling the entry row, exit at the bottom. Mud/hay get cleaned here; a cow bell pulls the bot away.
+- `managerOffice` (room, normal, floors 0–1, 15×9) — camera + clerk guarding the loot rooms, guard on the bottom row to the exit.
+- `kennelOffice` (room, normal, floors 1–2, 17×9) — police dog (`d`) in a side office, guard in the main room. Chickens (rule #5).
+- `atrium` (room, normal, floors 1–2, 19×11) — open hall with pillar pairs, patrol drone (`o`) + guard. Bees are useless; hay bales/pillars for cover.
+- `checkpoint` (room, normal, floors 1–2, 17×9) — dividing wall with a laser gate (`L`) as the short cut; the long way round passes a riot cop (`r`). Timing vs mud.
 - `routeGuards` (countermeasure, routeRepeat) — +1 mallGuard placed on the player's favourite route.
 - `motionSensors` (countermeasure, stealth) — +2 sensors; sneaking past sight cones stops being free.
 - `animalSpeakers` (countermeasure) — answers heavy animal use: animals are ignored.
@@ -27,6 +35,7 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `fastCameras` (countermeasure, blindSpots) — cctvCamera `rotateEvery` −1 (2 → 1), so blind-spot timing gets tight.
 - `extraRiot` (countermeasure, loudGreedy) — +1 riotCop (shield, bees useless) for loud, greedy runs.
 - `ui.*` lines for C: controlsHint, toastUnreachable, caught, heistWon, heistLost, usesLeft (`{n}` = number placeholder).
+- `ui.hudStatus` (`{turn}` `{moves}` `{hearts}` `{maxHearts}` `{seed}`), `ui.toastNoMoves`; `ui.controlsHint` now lists 1-3 tool · ESC cancel (C-to-K-ui-keys).
 - `decoyDrawsAnimals` + `animalsFindDecoy` (rules) — core rule #1 in both placement orders: animals run to a decoy for 3 turns (scarecrow + chickens = guards watch a chicken party). No maxDistance, rooms are small.
 - `mudSlides` (rule #3) — walkers on slippery slide 2, collision stuns 1; excludes `flying` and `heavy` (heavy is rule #7).
 - `hayBlocksSight` (rule #4) — `sightBlock` cuts cones; counters cameras.
@@ -34,3 +43,10 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `beesBounceOffShields` (rule #6) — nullify, priority 100; bees vs `shield`/`flying`.
 - `heavySlidesOnMud` (rule #7) — onEnterTile slippery + heavy → slide 20 (stops at the first blocker). Uses onEnterTile, not the sketch's onPush, because onPush can't see the mud.
 - `rakeFromBehind` / `rakeFacing` / `rakeAwareGuard` (rule #8) — knockout vs 2 non-overlapping fail cases (lose a heart + bark `barks.rakeFail`). Raking non-guards matches nothing.
+
+## Text pools and `when` tags (K-08)
+Counts: headlines 31, dossier 24, barks 42, bankLetters 6. A line with no `when` is generic (fits anywhere in its pool). Pickers choose among lines whose `when` tags all match.
+- `headlines` — heist outcome `escaped` | `caught` | `abandoned` (= `HeistResult.outcome`); profile feature `routeRepeat` | `stealth` | `animalUse` | `terrainUse` | `blindSpots` | `loudGreedy`; `cm:<countermeasureId>` for the news the day a countermeasure lands.
+- `dossier` — `cm:<countermeasureId>` (3 per countermeasure, including its `dossierLineKey`); no `when` = generic suspect notes.
+- `barks` — `heistStart`, `spotted`, `caught`, `lootTaken`, `greedy`, `toolUsed:<toolId>` (all 7 tools), `takedown`, `rakeFail`, `lowHeart`, `escaped`, `lost`.
+- `bankLetters` — `foreclosure` letter has no tag (the intro); `debtUpdate` (`{debt}`), `paymentReceived` (`{paid}`), `debtHalf`, `countermeasureAdded`, `debtCleared`. Placeholders use `{name}`, filled by `t(pack, key, vars)`.
