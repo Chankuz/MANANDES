@@ -32,5 +32,97 @@
     },
     "then": [{ "kind": "lure", "who": "source", "toward": "target", "turns": 3 }],
     "priority": 10
+  },
+  {
+    "id": "mudSlides",
+    "description": "Core rule #3: a walker steps on slippery ground -> slides 2 more tiles; hitting another enemy stuns both for 1 turn.",
+    "trigger": "onEnterTile",
+    "when": {
+      "source": { "any": ["slippery"] },
+      "target": { "none": ["flying", "heavy"] }
+    },
+    "then": [{ "kind": "slide", "who": "target", "tiles": 2, "onCollide": [{ "kind": "stun", "who": "target", "turns": 1 }] }],
+    "priority": 10
+  },
+  {
+    "id": "hayBlocksSight",
+    "description": "Core rule #4: a sight-blocking object cuts any sight cone through its tile (blind cameras).",
+    "trigger": "onSightCheck",
+    "when": {
+      "source": { "any": ["sightBlock"] }
+    },
+    "then": [{ "kind": "blockSight" }],
+    "priority": 10
+  },
+  {
+    "id": "dogsChaseChickens",
+    "description": "Core rule #5: every enemy phase, a dog goes after a chicken instead of you.",
+    "trigger": "everyTurn",
+    "when": {
+      "source": { "any": ["chicken"] },
+      "target": { "all": ["canine"] }
+    },
+    "then": [{ "kind": "lure", "who": "target", "toward": "source", "turns": 1 }],
+    "priority": 20
+  },
+  {
+    "id": "beesBounceOffShields",
+    "description": "Core rule #6: bees do nothing to shields or flying enemies; cancels lower-priority rules for that pair.",
+    "trigger": "onPlace",
+    "when": {
+      "source": { "all": ["bee"] },
+      "target": { "any": ["shield", "flying"] }
+    },
+    "then": [{ "kind": "nullify" }],
+    "priority": 100
+  },
+  {
+    "id": "heavySlidesOnMud",
+    "description": "Core rule #7: a heavy object pushed onto slippery ground slides until it hits something (hay bale to the wall).",
+    "trigger": "onEnterTile",
+    "when": {
+      "source": { "any": ["slippery"] },
+      "target": { "all": ["heavy"] }
+    },
+    "then": [{ "kind": "slide", "who": "target", "tiles": 20 }],
+    "priority": 10
+  },
+  {
+    "id": "rakeFromBehind",
+    "description": "Core rule #8: rake an unaware guard from behind -> knocked out, silently.",
+    "trigger": "onAttack",
+    "when": {
+      "source": {},
+      "target": { "all": ["guard"] },
+      "targetAwareness": ["unaware"],
+      "fromBehind": true
+    },
+    "then": [{ "kind": "knockOut", "who": "target" }],
+    "priority": 20
+  },
+  {
+    "id": "rakeFacing",
+    "description": "Core rule #8 (fail): rake a guard who is facing you -> you lose a heart.",
+    "trigger": "onAttack",
+    "when": {
+      "source": {},
+      "target": { "all": ["guard"] },
+      "fromBehind": false
+    },
+    "then": [{ "kind": "loseHeart" }, { "kind": "bark", "lineKey": "barks.rakeFail" }],
+    "priority": 10
+  },
+  {
+    "id": "rakeAwareGuard",
+    "description": "Core rule #8 (fail): rake a guard from behind who already knows you're there -> you lose a heart.",
+    "trigger": "onAttack",
+    "when": {
+      "source": {},
+      "target": { "all": ["guard"] },
+      "targetAwareness": ["suspicious", "alert"],
+      "fromBehind": true
+    },
+    "then": [{ "kind": "loseHeart" }, { "kind": "bark", "lineKey": "barks.rakeFail" }],
+    "priority": 10
   }
 ]
