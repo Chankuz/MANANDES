@@ -6,8 +6,12 @@ import type { ContentPack, TextPool } from '../core/types';
  * entry once the Content agent adds it.
  */
 const PENDING_UI_TEXT: Record<string, string> = {
-  'ui.hudStatus': 'TURN {turn}  ·  MOVES {moves}  ·  HEARTS {hearts}/{maxHearts}  ·  seed {seed}',
+  'ui.hudStatus': 'TURN {turn}  ·  MOVES {moves}/{maxMoves}{load}  ·  HEARTS {hearts}/{maxHearts}  ·  LOOT {loot}  ·  seed {seed}',
+  'ui.heavyLoad': ' (heavy load)',
   'ui.toastNoMoves': 'No moves left. SPACE ends the turn.',
+  'ui.lootGain': '+{n}',
+  'ui.endStats': 'Loot: {loot}   ·   Turns: {turns}',
+  'ui.endRetry': 'R  try again',
 };
 
 /** Replaces `{name}` placeholders; unknown names are left as-is so gaps stay visible. */
