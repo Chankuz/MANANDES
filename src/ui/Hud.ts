@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PLAYER_MOVES_PER_TURN, stepsPerTurn } from '../core';
 import type { ContentPack, GameState } from '../core/types';
 import { t } from './text';
 
@@ -28,12 +29,18 @@ export class Hud {
 
   update(state: GameState): void {
     const p = state.player;
+    const district = this.pack.districts.find((d) => d.id === state.districtId);
+    // Steps per turn from the engine's greed rule, for the load carried now (applies from next turn).
+    const maxMoves = district ? stepsPerTurn(district, p.carriedValue) : PLAYER_MOVES_PER_TURN;
     this.status.setText(
       t(this.pack, 'ui.hudStatus', {
         turn: state.turn,
         moves: p.movesLeft,
+        maxMoves,
+        load: maxMoves < PLAYER_MOVES_PER_TURN ? t(this.pack, 'ui.heavyLoad') : '',
         hearts: p.hearts,
         maxHearts: p.maxHearts,
+        loot: p.carriedValue,
         seed: state.seed,
       }),
     );

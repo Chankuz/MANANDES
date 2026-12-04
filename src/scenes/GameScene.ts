@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { loadContentPack } from '../content';
-import { checkAction, DIR_VEC, engine, IllegalActionError, pathTo } from '../core';
+import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo } from '../core';
 import type { Action, ContentPack, Dir, GameEvent, GameState, Vec2 } from '../core/types';
 import { drawPathArrow, intentPath } from '../render/intents';
 import {
@@ -12,18 +12,22 @@ import {
   MARKER_ORDER,
   markerKindOf,
   tileAtPixel,
+  tileCenter,
+  type MarkerKind,
   tilesWithin,
 } from '../render/tiles';
+import { EndPanel } from '../ui/EndPanel';
 import { Hud } from '../ui/Hud';
 import { t } from '../ui/text';
 import { LOADOUT_SLOTS, TOOL_COLOR, ToolBar } from '../ui/ToolBar';
 
 const STEP_MS = 90;
+/** Pause after a catch so the flash reads before the push-back. */
+const CAUGHT_PAUSE_MS = 280;
+const FLOAT_MS = 800;
 
 const KEY_DIRS: Record<string, Dir> = { KeyW: 'N', KeyD: 'E', KeyS: 'S', KeyA: 'W' };
 const KEY_SLOTS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2 };
-
-type MovedEvent = Extract<GameEvent, { kind: 'moved' }>;
 
 /** `?seed=123` pins the first heist (handy for bug reports); otherwise any seed will do. */
 function initialSeed(): number {
@@ -49,13 +53,21 @@ export class GameScene extends Phaser.Scene {
   private entityGfx!: Phaser.GameObjects.Graphics;
   private hud!: Hud;
   private toolBar!: ToolBar;
-  /** Where each entity is drawn (tile coords); differs from state only while tweening. */
-  private readonly display = new Map<string, Vec2>();
+  private endPanel!: EndPanel;
+  /**
+   * What is drawn: entity id → marker at tile coords (fractional while tweening). During playback it
+   * still holds entities the new state already dropped (e.g. picked-up loot) until their 'removed' event.
+   */
+  private readonly display = new Map<string, { kind: MarkerKind; pos: Vec2 }>();
   private hoverTile: Vec2 | null = null;
   private hoverPath: Vec2[] | null = null;
   /** Loadout slot armed for targeting, or null when clicks move. */
   private selectedSlot: number | null = null;
   private animating = false;
+  /** Floating numbers still on screen; destroyed on restart (killAll stops their own cleanup). */
+  private readonly floaters = new Set<Phaser.GameObjects.Text>();
+  /** Bumped on restart so callbacks from an abandoned playback do nothing. */
+  private playback = 0;
 
   constructor() {
     super('Game');
@@ -68,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.entityGfx = this.add.graphics();
     this.hud = new Hud(this, this.pack);
     this.toolBar = new ToolBar(this, (slot) => this.selectSlot(slot));
+    this.endPanel = new EndPanel(this, this.pack);
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onHover(p));
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onClick(p));
@@ -87,8 +100,12 @@ export class GameScene extends Phaser.Scene {
 
   private startHeist(seed: number): void {
     this.tweens.killAll();
+    for (const f of this.floaters) f.destroy();
+    this.floaters.clear();
+    this.playback++;
     this.animating = false;
     this.selectedSlot = null;
+    this.endPanel.hide();
     this.state = engine.newHeist(this.pack, {
       seed,
       districtId: 'branch',
@@ -102,6 +119,10 @@ export class GameScene extends Phaser.Scene {
     this.finishAnimation();
   }
 
+  private get isOver(): boolean {
+    return this.state.phase === 'won' || this.state.phase === 'lost';
+  }
+
   // ─── Input ────────────────────────────────────────────────────────────────
 
   private onKey(ev: KeyboardEvent): void {
@@ -109,6 +130,7 @@ export class GameScene extends Phaser.Scene {
       this.startHeist(this.state.seed + 1);
       return;
     }
+    if (this.isOver) return;
     if (ev.code === 'Space') {
       ev.preventDefault();
       this.act({ kind: 'endTurn' });
@@ -147,7 +169,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onClick(p: Phaser.Input.Pointer): void {
-    if (this.animating) return;
+    if (this.animating || this.isOver) return;
     const tile = tileAtPixel(p.worldX, p.worldY, this.origin);
     const { width, height } = this.state.grid;
     if (tile.x < 0 || tile.y < 0 || tile.x >= width || tile.y >= height) return;
@@ -188,33 +210,84 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
-  /** Plays `moved` events one step at a time, then snaps everything to the new state. */
+  /**
+   * Plays the step's events in order — tweened moves, catch flash, pickup numbers — then snaps
+   * everything to the new state and shows the end panel if the heist is over.
+   */
   private animate(events: GameEvent[]): void {
-    for (const id of this.display.keys()) if (!this.state.entities[id]) this.display.delete(id);
-    const moves = events.filter((e): e is MovedEvent => e.kind === 'moved' && this.display.has(e.entityId));
-    if (moves.length === 0) {
-      this.finishAnimation();
-      return;
+    for (const e of Object.values(this.state.entities)) {
+      if (!this.display.has(e.id)) this.display.set(e.id, { kind: markerKindOf(e.kind), pos: { ...e.pos } });
     }
+    const run = ++this.playback;
+    const queue = [...events];
     this.animating = true;
     this.hoverPath = null;
-    this.hud.update(this.state);
     this.drawOverlay();
-    this.tweens.chain({
-      tweens: moves.map((m) => ({ targets: this.display.get(m.entityId), x: m.to.x, y: m.to.y, duration: STEP_MS })),
-      onComplete: () => this.finishAnimation(),
-    });
+    const next = (): void => {
+      if (run !== this.playback) return;
+      const ev = queue.shift();
+      if (!ev) {
+        this.finishAnimation();
+        return;
+      }
+      const shown = 'entityId' in ev ? this.display.get(ev.entityId) : undefined;
+      switch (ev.kind) {
+        case 'moved':
+          if (!shown) return next();
+          this.tweens.add({ targets: shown.pos, x: ev.to.x, y: ev.to.y, duration: STEP_MS, onComplete: next });
+          return;
+        case 'lootTaken':
+          if (shown) this.floatText(shown.pos, t(this.pack, 'ui.lootGain', { n: ev.value }));
+          return next();
+        case 'removed':
+          this.display.delete(ev.entityId);
+          return next();
+        case 'caught':
+          this.cameras.main.flash(140, 230, 57, 70);
+          this.cameras.main.shake(160, 0.006);
+          this.hud.toast(t(this.pack, 'ui.caught'));
+          this.time.delayedCall(CAUGHT_PAUSE_MS, next);
+          return;
+        default:
+          return next();
+      }
+    };
+    next();
   }
 
   private finishAnimation(): void {
     this.animating = false;
     this.display.clear();
-    for (const e of Object.values(this.state.entities)) this.display.set(e.id, { ...e.pos });
+    for (const e of Object.values(this.state.entities)) {
+      this.display.set(e.id, { kind: markerKindOf(e.kind), pos: { ...e.pos } });
+    }
     this.refreshHoverPath();
     this.hud.update(this.state);
     this.toolBar.update(this.state, this.pack, this.selectedSlot);
     this.drawOverlay();
     this.drawEntities();
+    const result = heistResult(this.state);
+    if (result) this.endPanel.show(result, this.state.turn);
+  }
+
+  /** Small number that rises and fades from a tile, e.g. loot value on pickup. */
+  private floatText(tile: Vec2, text: string): void {
+    const c = tileCenter(tile, this.origin);
+    const label = this.add
+      .text(Math.round(c.x), Math.round(c.y - 6), text, { fontFamily: 'monospace', fontSize: '8px', color: '#ffd166' })
+      .setOrigin(0.5, 1)
+      .setDepth(5);
+    this.floaters.add(label);
+    this.tweens.add({
+      targets: label,
+      y: label.y - 14,
+      alpha: 0,
+      duration: FLOAT_MS,
+      onComplete: () => {
+        this.floaters.delete(label);
+        label.destroy();
+      },
+    });
   }
 
   // ─── Drawing ──────────────────────────────────────────────────────────────
@@ -246,12 +319,8 @@ export class GameScene extends Phaser.Scene {
   private drawEntities(): void {
     const g = this.entityGfx;
     g.clear();
-    const entities = Object.values(this.state.entities);
     for (const kind of MARKER_ORDER) {
-      for (const e of entities) {
-        if (markerKindOf(e.kind) !== kind) continue;
-        drawMarker(g, { kind, pos: this.display.get(e.id) ?? e.pos }, this.origin);
-      }
+      for (const m of this.display.values()) if (m.kind === kind) drawMarker(g, m, this.origin);
     }
   }
 }
