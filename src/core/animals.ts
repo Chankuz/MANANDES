@@ -1,12 +1,16 @@
 /**
  * Animal phase (runs in the enemy phase, after enemies act):
- * 1. every animal takes one step to a random free neighbour (seeded RNG) — or stays if boxed in;
+ * 1. every animal takes one step: toward its lure if 'lured' (stops next to it), else to a random
+ *    free neighbour (seeded RNG) — or stays if boxed in;
  * 2. every noisy animal clucks: one 'noise' batch → onNoise rules;
- * 3. lifetimes tick down; an animal at 0 is removed. So `lifetime: 4` = acts in 4 enemy phases.
+ * 3. 'lured' statuses tick down (dropped at 0 or when the lure is gone);
+ * 4. lifetimes tick down for every temporary entity (animals AND objects such as scarecrows);
+ *    at 0 it is removed. So `lifetime: 4` = present for 4 enemy phases.
  */
 import type { StepCtx } from './ctx';
 import { DIR_VEC, addVec, dirBetween, samePos } from './grid';
 import { emitNoises, type NoiseSource } from './noise';
+import { findPath } from './pathing';
 import { pick } from './rng';
 import { DIRS, type Entity, type GameState, type Vec2 } from './types';
 import { isBlocked, playerEntity } from './world';
@@ -29,6 +33,12 @@ export function stepAnimal(ctx: StepCtx, a: Entity, to: Vec2): void {
 export function runAnimalPhase(ctx: StepCtx): void {
   const { s, pack, events } = ctx;
   for (const a of animalsOf(s)) {
+    const lureTarget = s.entities[a.statuses.find((st) => st.kind === 'lured')?.targetId ?? ''];
+    if (lureTarget) {
+      const path = findPath(s, a.pos, lureTarget.pos, (p) => !animalCanEnter(s, p, a));
+      if (path && path.length) stepAnimal(ctx, a, path[0]!);
+      continue;
+    }
     const options = DIRS.map((d) => addVec(a.pos, DIR_VEC[d])).filter((p) => animalCanEnter(s, p, a));
     if (options.length) stepAnimal(ctx, a, pick(ctx.rng, options));
   }
@@ -40,6 +50,12 @@ export function runAnimalPhase(ctx: StepCtx): void {
   emitNoises(ctx, noisy);
 
   for (const a of animalsOf(s)) {
+    a.statuses = a.statuses
+      .map((st) => (st.kind === 'lured' ? { ...st, turnsLeft: st.turnsLeft - 1 } : st))
+      .filter((st) => st.kind !== 'lured' || (st.turnsLeft > 0 && !!st.targetId && !!s.entities[st.targetId]));
+  }
+
+  for (const a of Object.values(s.entities)) {
     if (a.lifetime === undefined) continue;
     a.lifetime -= 1;
     if (a.lifetime <= 0) {
