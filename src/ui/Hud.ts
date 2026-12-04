@@ -9,7 +9,6 @@ const TOAST_MS = 1600;
 /** Tiny code-drawn HUD: status line, controls hint, and a short-lived message toast. */
 export class Hud {
   private readonly status: Phaser.GameObjects.Text;
-  private readonly load: Phaser.GameObjects.Text;
   private readonly toastText: Phaser.GameObjects.Text;
   private toastTimer: Phaser.Time.TimerEvent | null = null;
 
@@ -19,7 +18,6 @@ export class Hud {
   ) {
     const { width, height } = scene.scale;
     this.status = scene.add.text(6, 6, '', { ...FONT, color: '#e0e1dd' });
-    this.load = scene.add.text(6, 17, '', { ...FONT, color: '#ffd166' });
     scene.add
       .text(width / 2, height - 6, t(pack, 'ui.controlsHint'), { ...FONT, color: '#6c7393' })
       .setOrigin(0.5, 1);
@@ -33,21 +31,17 @@ export class Hud {
     const p = state.player;
     const district = this.pack.districts.find((d) => d.id === state.districtId);
     // Steps per turn from the engine's greed rule, for the load carried now (applies from next turn).
-    const steps = district ? stepsPerTurn(district, p.carriedValue) : PLAYER_MOVES_PER_TURN;
+    const maxMoves = district ? stepsPerTurn(district, p.carriedValue) : PLAYER_MOVES_PER_TURN;
     this.status.setText(
       t(this.pack, 'ui.hudStatus', {
         turn: state.turn,
         moves: p.movesLeft,
+        maxMoves,
+        load: maxMoves < PLAYER_MOVES_PER_TURN ? t(this.pack, 'ui.heavyLoad') : '',
         hearts: p.hearts,
         maxHearts: p.maxHearts,
-        seed: state.seed,
-      }),
-    );
-    this.load.setText(
-      t(this.pack, 'ui.hudLoad', {
         loot: p.carriedValue,
-        steps,
-        load: steps < PLAYER_MOVES_PER_TURN ? t(this.pack, 'ui.heavyLoad') : '',
+        seed: state.seed,
       }),
     );
   }
