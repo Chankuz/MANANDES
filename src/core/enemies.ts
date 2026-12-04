@@ -17,7 +17,7 @@ import { enemyDefOf } from './defs';
 import { checkSight } from './detection';
 import { raiseHeat } from './heat';
 import { DIR_VEC, addVec, dirBetween, samePos, tileAt } from './grid';
-import { findPath } from './pathing';
+import { enemyBlocker, pathFor } from './pathing';
 import { sightTiles } from './sight';
 import { pick } from './rng';
 import { DIRS, type ContentPack, type Dir, type EnemyDef, type Entity, type GameEvent, type GameState, type Intent, type Rng, type Vec2 } from './types';
@@ -30,18 +30,24 @@ function enemyDef(state: GameState, pack: ContentPack, e: Entity): EnemyDef {
   return def;
 }
 
-/** Guards patrol floor and doors only — they do not wander onto the entry/exit tiles. */
-const isPatrolTile = (state: GameState, p: Vec2): boolean => {
-  const t = tileAt(state.grid, p);
-  return t === 'floor' || t === 'door';
-};
+/** Behaviours that walk a back-and-forth patrol route (the cleaner patrols when idle). */
+const PATROLLERS: ReadonlySet<string> = new Set(['patrol', 'fly', 'cleaner']);
+
+/** Enemies patrol floor and doors only — not the entry/exit tiles; ground units also not through objects. */
+function patrolTileFor(state: GameState, e: Entity): (p: Vec2) => boolean {
+  const blocked = enemyBlocker(state, e);
+  return (p) => {
+    const t = tileAt(state.grid, p);
+    return (t === 'floor' || t === 'door') && (samePos(p, e.pos) || !blocked(p));
+  };
+}
 
 /** Straight run of patrol tiles through `start` along one axis, ordered from the low end. */
-function segment(state: GameState, start: Vec2, back: Dir, fwd: Dir): Vec2[] {
+function segment(ok: (p: Vec2) => boolean, start: Vec2, back: Dir, fwd: Dir): Vec2[] {
   let lo = start;
-  while (isPatrolTile(state, addVec(lo, DIR_VEC[back]))) lo = addVec(lo, DIR_VEC[back]);
+  while (ok(addVec(lo, DIR_VEC[back]))) lo = addVec(lo, DIR_VEC[back]);
   const out = [lo];
-  for (let p = addVec(lo, DIR_VEC[fwd]); isPatrolTile(state, p); p = addVec(p, DIR_VEC[fwd])) out.push(p);
+  for (let p = addVec(lo, DIR_VEC[fwd]); ok(p); p = addVec(p, DIR_VEC[fwd])) out.push(p);
   return out;
 }
 
@@ -50,9 +56,11 @@ function segment(state: GameState, start: Vec2, back: Dir, fwd: Dir): Vec2[] {
  * stored as a cycle: [a, b, c] → [a, b, c, b]. The starting direction at a mid-corridor spawn is
  * also seeded. Returns the cycle and the guard's index in it.
  */
-function patrolRoute(state: GameState, start: Vec2, rng: Rng): { route: Vec2[]; index: number } {
-  const row = segment(state, start, 'W', 'E');
-  const col = segment(state, start, 'N', 'S');
+function patrolRoute(state: GameState, e: Entity, rng: Rng): { route: Vec2[]; index: number } {
+  const start = e.pos;
+  const ok = patrolTileFor(state, e);
+  const row = segment(ok, start, 'W', 'E');
+  const col = segment(ok, start, 'N', 'S');
   const line = row.length === col.length ? pick(rng, [row, col]) : row.length > col.length ? row : col;
   if (line.length <= 1) return { route: [start], index: 0 };
   const route = [...line, ...line.slice(1, -1).reverse()];
@@ -63,8 +71,8 @@ function patrolRoute(state: GameState, start: Vec2, rng: Rng): { route: Vec2[]; 
 /** Called once by newHeist after entities are spawned. Draws from `rng` in entity order. */
 export function initEnemies(state: GameState, pack: ContentPack, rng: Rng): void {
   for (const e of enemiesOf(state)) {
-    if (enemyDef(state, pack, e).behaviour !== 'patrol') continue;
-    const { route, index } = patrolRoute(state, e.pos, rng);
+    if (!PATROLLERS.has(enemyDef(state, pack, e).behaviour)) continue;
+    const { route, index } = patrolRoute(state, e, rng);
     e.patrol = route;
     e.patrolIndex = index;
     if (route.length > 1) e.facing = dirBetween(e.pos, route[(index + 1) % route.length]!);
@@ -78,13 +86,69 @@ function seesPlayer(state: GameState, pack: ContentPack, e: Entity): boolean {
   return sightTiles(state, pack, e.id).some((p) => samePos(p, me));
 }
 
+/** Scent trail left by the player (src/core/turn.ts): tile effects with this sourceId. */
+export const SCENT = 'scent';
+
+/** Laser gates: on for cycleOn turns, then off ('disabled') for cycleOff; turn 1 starts on. */
+function planLaser(e: Entity, def: EnemyDef, turn: number, events: GameEvent[]): Intent {
+  const on = def.params?.cycleOn ?? 1;
+  const off = def.params?.cycleOff ?? 0;
+  const isOn = off <= 0 || (turn - 1) % (on + off) < on;
+  const disabled = hasStatus(e, 'disabled');
+  if (isOn && disabled) e.statuses = e.statuses.filter((st) => st.kind !== 'disabled');
+  if (!isOn && !disabled) {
+    const status = { kind: 'disabled' as const, turnsLeft: off };
+    e.statuses = [...e.statuses, status];
+    events.push({ kind: 'statusAdded', entityId: e.id, status: { ...status } });
+  }
+  return { kind: 'wait' };
+}
+
+/** Cleaner: nearest mud tile or heavy object (by path length). [] path = already there / next to it. */
+function cleanerTarget(state: GameState, e: Entity): Vec2[] | null {
+  const targets = [
+    ...state.tileEffects.filter((t) => t.tags.includes('slippery')).map((t) => t.pos),
+    ...Object.values(state.entities).filter((o) => o.kind === 'object' && o.tags.includes('heavy')).map((o) => o.pos),
+  ];
+  let best: Vec2[] | null = null;
+  for (const t of targets) {
+    const path = pathFor(state, e, t);
+    if (path && (!best || path.length < best.length)) best = path;
+  }
+  return best;
+}
+
+/**
+ * Patrol path of up to `speed` steps along the route. A ground unit stops in front of an obstacle
+ * on its route; if the very next tile is blocked it turns back (patrolIndex jumps to the same tile
+ * going the other way in the ping-pong cycle), so a hay bale bounces guards instead of freezing them.
+ */
+function patrolPath(state: GameState, e: Entity, route: Vec2[], speed: number): Vec2[] {
+  const blocked = enemyBlocker(state, e);
+  const L = route.length;
+  let i = e.patrolIndex ?? 0;
+  if (blocked(route[(i + 1) % L]!)) {
+    i = (L - i) % L;
+    e.patrolIndex = i;
+  }
+  const path: Vec2[] = [];
+  while (path.length < speed) {
+    const next = route[(i + 1) % L]!;
+    if (blocked(next)) break;
+    path.push({ ...next });
+    i = (i + 1) % L;
+  }
+  return path;
+}
+
 function planIntent(state: GameState, pack: ContentPack, e: Entity, def: EnemyDef, events: GameEvent[]): Intent {
+  if (def.behaviour === 'cycle') return planLaser(e, def, state.turn, events);
   if (isKnockedOut(e) || hasStatus(e, 'stunned')) return { kind: 'wait' };
   // Lured (a dog drawn to a chicken, a guard staring at a scarecrow): head for the lure, then face it.
   const lureId = e.statuses.find((st) => st.kind === 'lured')?.targetId;
   const lureTarget = lureId ? state.entities[lureId] : undefined;
   if (lureTarget) {
-    const path = findPath(state, e.pos, lureTarget.pos);
+    const path = pathFor(state, e, lureTarget.pos);
     if (path && path.length === 0 && !samePos(e.pos, lureTarget.pos)) {
       const facing = dirBetween(e.pos, lureTarget.pos);
       if (Math.abs(e.pos.x - lureTarget.pos.x) + Math.abs(e.pos.y - lureTarget.pos.y) === 1 && facing !== e.facing) {
@@ -106,18 +170,34 @@ function planIntent(state: GameState, pack: ContentPack, e: Entity, def: EnemyDe
   if (e.awareness === 'alert') {
     const me = playerEntity(state);
     if (seesPlayer(state, pack, e)) {
-      const path = findPath(state, e.pos, me.pos);
+      const path = pathFor(state, e, me.pos);
       if (path) return { kind: 'chase', targetId: me.id, path: path.slice(0, def.speed) };
     }
     events.push({ kind: 'awarenessChanged', entityId: e.id, from: 'alert', to: 'suspicious' });
     e.awareness = 'suspicious';
-    const path = findPath(state, e.pos, me.pos);
+    const path = pathFor(state, e, me.pos);
     if (path && path.length) return { kind: 'investigate', target: { ...me.pos }, path: path.slice(0, def.speed) };
+  }
+  // Dogs follow the player's scent: any trail tile within smelling range → chase the player.
+  if (def.behaviour === 'scent') {
+    const range = def.params?.scentRange ?? def.hearingRange;
+    const trail = state.tileEffects.filter((t) => t.sourceId === SCENT);
+    if (trail.some((t) => Math.abs(t.pos.x - e.pos.x) + Math.abs(t.pos.y - e.pos.y) <= range)) {
+      const me = playerEntity(state);
+      const path = pathFor(state, e, me.pos);
+      if (path) return { kind: 'chase', targetId: me.id, path: path.slice(0, def.speed) };
+    }
+    return { kind: 'wait' };
+  }
+  // Cleaners go for mud and hay first.
+  if (def.behaviour === 'cleaner') {
+    const path = cleanerTarget(state, e);
+    if (path) return path.length ? { kind: 'move', path: path.slice(0, def.speed) } : { kind: 'wait' };
   }
   // Investigating: keep heading for the noise; on arrival (or if unreachable) give up → unaware.
   if (e.intent?.kind === 'investigate') {
     const target = e.intent.target;
-    const path = samePos(e.pos, target) ? null : findPath(state, e.pos, target);
+    const path = samePos(e.pos, target) ? null : pathFor(state, e, target);
     if (path && path.length > 0) return { kind: 'investigate', target, path: path.slice(0, def.speed) };
     if (e.awareness === 'suspicious') {
       events.push({ kind: 'awarenessChanged', entityId: e.id, from: 'suspicious', to: 'unaware' });
@@ -125,18 +205,17 @@ function planIntent(state: GameState, pack: ContentPack, e: Entity, def: EnemyDe
     }
   }
   const route = e.patrol;
-  if (def.behaviour === 'patrol' && route && route.length > 1 && def.speed > 0) {
+  if (PATROLLERS.has(def.behaviour) && route && route.length > 1 && def.speed > 0) {
     const i = e.patrolIndex ?? 0;
     const home = route[i]!;
     if (!samePos(e.pos, home)) {
       // off the route (after investigating): walk back to where it left
-      const back = findPath(state, e.pos, home);
+      const back = pathFor(state, e, home);
       return back && back.length ? { kind: 'move', path: back.slice(0, def.speed) } : { kind: 'wait' };
     }
-    const path = Array.from({ length: def.speed }, (_, k) => ({ ...route[(i + k + 1) % route.length]! }));
-    return { kind: 'move', path };
+    const path = patrolPath(state, e, route, def.speed);
+    return path.length ? { kind: 'move', path } : { kind: 'wait' };
   }
-  // Behaviours without engine support yet (rotate, scent, fly, ...) stand still.
   return { kind: 'wait' };
 }
 
@@ -176,9 +255,22 @@ function walk(ctx: StepCtx, e: Entity, path: Vec2[]): number {
     e.pos = { x: to.x, y: to.y };
     e.facing = dirBetween(from, to);
     events.push({ kind: 'moved', entityId: e.id, from, to: { ...e.pos } });
-    if (enterTile(ctx, e)) return steps;
+    if (e.tags.includes('cleaner')) clean(ctx, e);
+    else if (enterTile(ctx, e)) return steps;
   }
   return steps;
+}
+
+/** Cleaner bot: mop the mud under it and haul away any heavy object next to it. */
+function clean(ctx: StepCtx, e: Entity): void {
+  const { s, events } = ctx;
+  s.tileEffects = s.tileEffects.filter((t) => !(t.tags.includes('slippery') && samePos(t.pos, e.pos)));
+  for (const o of Object.values(s.entities)) {
+    if (o.kind === 'object' && o.tags.includes('heavy') && Math.abs(o.pos.x - e.pos.x) + Math.abs(o.pos.y - e.pos.y) === 1) {
+      delete s.entities[o.id];
+      events.push({ kind: 'removed', entityId: o.id });
+    }
+  }
 }
 
 /** Execute every enemy's announced intent, in entity order. Stops early if the player is lost. */
@@ -216,6 +308,7 @@ export function runEnemyPhase(ctx: StepCtx): void {
         // 'stamp' arrives with the boss.
         break;
     }
+    if (e.tags.includes('cleaner')) clean(ctx, e);
     checkSight(ctx);
   }
 }

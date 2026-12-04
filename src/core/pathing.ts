@@ -1,6 +1,6 @@
 /** Enemy/animal pathfinding: deterministic BFS (neighbour order N, E, S, W). */
 import { DIR_VEC, addVec, isWalkable, samePos } from './grid';
-import { DIRS, type GameState, type Vec2 } from './types';
+import { DIRS, type Entity, type GameState, type Vec2 } from './types';
 
 /** Tiles an enemy cannot path through: walls, objects (decoys, hay) and blocking tile effects. The player is NOT avoided (walking into them is a catch). */
 export function blocksEnemy(state: GameState, p: Vec2): boolean {
@@ -35,4 +35,14 @@ export function findPath(state: GameState, from: Vec2, to: Vec2, blocked: (p: Ve
     }
   }
   return null;
+}
+
+/** What blocks this enemy: flyers (tag 'flying') only mind walls; everyone else also objects. */
+export function enemyBlocker(state: GameState, e: Entity): (p: Vec2) => boolean {
+  return e.tags.includes('flying') ? (p) => !isWalkable(state.grid, p) : (p) => blocksEnemy(state, p);
+}
+
+/** Path for enemy `e` to `to` with its own blocking rules. */
+export function pathFor(state: GameState, e: Entity, to: Vec2): Vec2[] | null {
+  return findPath(state, e.pos, to, enemyBlocker(state, e));
 }

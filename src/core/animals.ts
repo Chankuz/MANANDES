@@ -15,7 +15,7 @@ import { DIR_VEC, addVec, dirBetween, manhattan, samePos } from './grid';
 import { emitNoises, type NoiseSource } from './noise';
 import { findPath } from './pathing';
 import { pick } from './rng';
-import { DIRS, type Entity, type GameState, type Vec2 } from './types';
+import { DIRS, type Entity, type GameState, type Status, type Vec2 } from './types';
 import { enterTile } from './terrain';
 import { hasStatus, isBlocked, playerEntity } from './world';
 
@@ -66,14 +66,16 @@ function sting(ctx: StepCtx, a: Entity): void {
 /**
  * Statuses count down once per enemy phase. A status added during this step ("fresh") is not ticked
  * until the next phase, so 'stunned 1' always costs exactly one enemy phase. 'knockedOut' is
- * permanent. 'lured' is dropped early when its target is gone.
+ * permanent; 'disabled' (a laser gate's off-time) is managed by its owner's cycle. 'lured' is dropped early when its target is gone.
  */
+const OWNED: ReadonlySet<Status['kind']> = new Set<Status['kind']>(['knockedOut', 'disabled']);
+
 export function tickStatuses(ctx: StepCtx): void {
   for (const e of Object.values(ctx.s.entities)) {
     if (e.statuses.length === 0) continue;
     e.statuses = e.statuses
-      .map((st) => (st.kind === 'knockedOut' || ctx.fresh.has(`${e.id}:${st.kind}`) ? st : { ...st, turnsLeft: st.turnsLeft - 1 }))
-      .filter((st) => st.kind === 'knockedOut' || st.turnsLeft > 0)
+      .map((st) => (OWNED.has(st.kind) || ctx.fresh.has(`${e.id}:${st.kind}`) ? st : { ...st, turnsLeft: st.turnsLeft - 1 }))
+      .filter((st) => OWNED.has(st.kind) || st.turnsLeft > 0)
       .filter((st) => st.kind !== 'lured' || (!!st.targetId && !!ctx.s.entities[st.targetId]));
   }
 }

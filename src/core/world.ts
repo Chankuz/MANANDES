@@ -19,10 +19,10 @@ export const entitiesAt = (state: GameState, p: Vec2): Entity[] =>
 
 /**
  * Can the player NOT stand on `p`? Walls, blocking tile effects, objects and (conscious) enemies
- * block; loot, animals and knocked-out enemies do not.
+ * block; loot, animals, knocked-out enemies and laser gates (you walk through the beam) do not.
  */
 export function isBlocked(state: GameState, p: Vec2): boolean {
   if (!isWalkable(state.grid, p)) return true;
   if (state.tileEffects.some((t) => t.blocksMovement && samePos(t.pos, p))) return true;
-  return entitiesAt(state, p).some((e) => e.kind === 'object' || (e.kind === 'enemy' && !isKnockedOut(e)));
+  return entitiesAt(state, p).some((e) => e.kind === 'object' || (e.kind === 'enemy' && !isKnockedOut(e) && !e.tags.includes('laser')));
 }

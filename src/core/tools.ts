@@ -104,7 +104,7 @@ function spawnTiles(state: GameState, from: Vec2, count: number): Vec2[] {
 export function cutPathsAt(ctx: StepCtx, p: Vec2): void {
   for (const e of Object.values(ctx.s.entities)) {
     const intent = e.intent;
-    if (e.kind !== 'enemy' || !intent || !('path' in intent)) continue;
+    if (e.kind !== 'enemy' || e.tags.includes('flying') || !intent || !('path' in intent)) continue;
     const i = intent.path.findIndex((q) => samePos(q, p));
     if (i < 0) continue;
     intent.path = intent.path.slice(0, i);
@@ -172,7 +172,7 @@ export function applyUseTool(ctx: StepCtx, slot: number, target: Vec2): void {
       const nullified = fireRules(ctx, 'onPlace', [{ source: bees, targets: othersThan(s, bees) }]);
       if (!bees.statuses.some((st) => st.kind === 'lured')) {
         const quarry = Object.values(s.entities)
-          .filter((e) => conscious(e) && !nullified.has(`${bees.id}>${e.id}`))
+          .filter((e) => conscious(e) && !e.tags.includes('laser') && !nullified.has(`${bees.id}>${e.id}`))
           .sort((a, b) => manhattan(a.pos, bees.pos) - manhattan(b.pos, bees.pos))[0];
         if (quarry) lure(ctx, bees, quarry, p.turns ?? 3);
       }
