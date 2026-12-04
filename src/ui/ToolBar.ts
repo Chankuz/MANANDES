@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import type { ContentPack, GameState } from '../core/types';
-import { textFor } from './text';
+import { t } from './text';
 
 /** Loadout is always 3 tools (HeistOptions.loadout). */
 export const LOADOUT_SLOTS = 3;
 export const TOOL_COLOR = 0x80ed99;
 
-const SLOT_W = 100;
+const SLOT_W = 112;
 const SLOT_H = 16;
 const GAP = 6;
 const FONT = { fontFamily: 'monospace', fontSize: '8px' } as const;
@@ -51,7 +51,7 @@ export class ToolBar {
       g.fillRect(x + 1, this.y + 1, SLOT_W - 2, SLOT_H - 2);
       const empty = !slot || slot.usesLeft <= 0;
       this.labels[i]!
-        .setText(slot && tool ? `${i + 1} ${textFor(pack, tool.nameKey)}  x${slot.usesLeft}` : `${i + 1} -`)
+        .setText(slot && tool ? `${i + 1} ${t(pack, tool.nameKey)}  ${t(pack, 'ui.usesLeft', { n: slot.usesLeft })}` : `${i + 1} -`)
         .setColor(isSelected ? '#c7f9cc' : empty ? '#4a4f68' : '#e0e1dd');
     }
   }

@@ -15,6 +15,7 @@ import {
   tilesWithin,
 } from '../render/tiles';
 import { Hud } from '../ui/Hud';
+import { t } from '../ui/text';
 import { LOADOUT_SLOTS, TOOL_COLOR, ToolBar } from '../ui/ToolBar';
 
 const STEP_MS = 90;
@@ -65,7 +66,7 @@ export class GameScene extends Phaser.Scene {
     this.gridGfx = this.add.graphics();
     this.overlayGfx = this.add.graphics();
     this.entityGfx = this.add.graphics();
-    this.hud = new Hud(this);
+    this.hud = new Hud(this, this.pack);
     this.toolBar = new ToolBar(this, (slot) => this.selectSlot(slot));
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onHover(p));
@@ -161,7 +162,7 @@ export class GameScene extends Phaser.Scene {
     const path = pathTo(this.state, tile);
     if (path) this.act({ kind: 'move', path });
     else if (this.state.phase === 'player') {
-      this.hud.toast(this.state.player.movesLeft === 0 ? 'no moves left · SPACE ends the turn' : "can't reach that tile this turn");
+      this.hud.toast(t(this.pack, this.state.player.movesLeft === 0 ? 'ui.toastNoMoves' : 'ui.toastUnreachable'));
     }
   }
 
