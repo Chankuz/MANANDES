@@ -5,7 +5,8 @@
  * actions) + at most ONE non-move action, in any order, then 'endTurn' (enemy phase runs,
  * then a fresh player turn starts).
  *
- * Walking onto loot picks it up (free); ending a move on the exit wins the heist.
+ * Walking onto loot picks it up (free); ending a move on '>' goes to the next room, or ends the
+ * heist in the final room (src/core/escape.ts).
  *
  * Illegal actions THROW an IllegalActionError (never a silent no-op), so client/bot bugs
  * surface immediately. Callers that want to test first use `checkAction` (returns the reason
@@ -19,6 +20,7 @@ import { MOTION_SENSOR } from './countermeasures';
 import { newCtx, type StepCtx } from './ctx';
 import { enemyDefOf } from './defs';
 import { checkSight } from './detection';
+import { applyOpenVault, checkOpenVault, reachExit, tickEscape } from './escape';
 import { raiseHeat } from './heat';
 import { emitNoises } from './noise';
 import { recordRouteChoice } from './route';
@@ -80,7 +82,7 @@ export function checkAction(state: GameState, action: Action, pack: ContentPack)
     case 'push':
       return checkPush(state, action.targetId, action.dir);
     case 'openVault':
-      return 'not implemented in the engine yet';
+      return checkOpenVault(state);
   }
 }
 
@@ -112,8 +114,8 @@ export function pathTo(state: GameState, target: Vec2): Vec2[] | null {
 }
 
 /**
- * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, pushes, useTool
- * (slot asc, targets row-major), endTurn.
+ * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, pushes, openVault,
+ * useTool (slot asc, targets row-major), endTurn.
  * Multi-step moves are also legal in step() but are not enumerated here (they are just
  * sequences of single steps); use pathTo for those.
  */
@@ -135,6 +137,7 @@ export function legalActions(state: GameState, pack: ContentPack): Action[] {
     for (const e of Object.values(state.entities)) {
       for (const dir of DIRS) if (checkPush(state, e.id, dir) === null) actions.push({ kind: 'push', targetId: e.id, dir });
     }
+    if (checkOpenVault(state) === null) actions.push({ kind: 'openVault' });
     state.player.loadout.forEach((_, slot) => {
       for (const target of toolTargets(state, slot, pack)) actions.push({ kind: 'useTool', slot, target });
     });
@@ -219,9 +222,14 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       }
       s.player.movesLeft -= action.path.length;
       if (tileAt(s.grid, player.pos) === 'exit') {
-        s.phase = 'won';
-        events.push({ kind: 'phaseChanged', from: 'player', to: 'won' });
+        reachExit(ctx); // next room, or escaped
+        checkSight(ctx);
       }
+      break;
+
+    case 'openVault':
+      applyOpenVault(ctx);
+      checkSight(ctx);
       break;
 
     case 'pickup':
@@ -248,6 +256,7 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       syncIntents(ctx);
       runEnemyPhase(ctx);
       if ((s.phase as Phase) !== 'lost') runAnimalPhase(ctx);
+      tickEscape(ctx); // vault alarm countdown + reinforcements
       s.stats.turns += 1;
       if ((s.phase as Phase) === 'lost') break; // caught with no hearts left; phaseChanged already emitted
       s.turn += 1;

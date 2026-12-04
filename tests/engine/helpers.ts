@@ -15,7 +15,12 @@ export function packWithRooms(...rows: string[][]): ContentPack {
     districts: ['branch'],
     tags: ['start'],
   }));
-  return validateContentPack({ ...basePack(), rooms });
+  return validateContentPack({ ...basePack(), rooms, districts: singleRoomDistricts() });
+}
+
+/** Layout tests are single-room heists: the one room is both the start and the final room. */
+export function singleRoomDistricts() {
+  return basePack().districts.map((d) => ({ ...d, floors: 1, roomsPerFloor: { min: 1, max: 1 } }));
 }
 
 /**
