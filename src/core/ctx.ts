@@ -10,4 +10,12 @@ export interface StepCtx {
   rng: Rng;
   /** CONTRACTS §7 dedupe: "<effectKind>:<entityId>" already applied during this step */
   applied: Set<string>;
+  /** enemies whose intent a reaction invalidated (stun, lure, knock-out); re-announced before they act */
+  replan: Set<string>;
+  /** "<entityId>:<statusKind>" added during this step; not ticked down until the next enemy phase */
+  fresh: Set<string>;
+}
+
+export function newCtx(s: GameState, pack: ContentPack, rng: Rng): StepCtx {
+  return { s, pack, events: [], rng, applied: new Set(), replan: new Set(), fresh: new Set() };
 }

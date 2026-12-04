@@ -25,4 +25,5 @@ export { newHeist, PLAYER_ID, PLAYER_MOVES_PER_TURN, stepsPerTurn } from './heis
 export { legalActions, step, checkAction, pathTo, IllegalActionError } from './turn';
 export { createRng } from './rng';
 export { toolTargets } from './tools';
+export { sightTiles } from './sight';
 export { parseRoom, tileAt, isWalkable, DIR_VEC } from './grid';

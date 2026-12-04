@@ -48,34 +48,37 @@ describe('useTool', () => {
     expect(checkAction(s, { kind: 'useTool', slot: 2, target: { x: 2, y: 1 } }, pack)).toMatch(/no tool in slot/);
   });
 
-  it('tools without engine support are rejected with a reason', () => {
+  it('the rake needs a conscious enemy on the target tile', () => {
     const s = newHeist(pack, opts(1, { loadout: ['rake'] }));
-    expect(checkAction(s, use(2, 1), pack)).toMatch(/not implemented/);
+    expect(checkAction(s, use(2, 1), pack)).toMatch(/no enemy/);
     expect(toolTargets(s, 0, pack)).toEqual([]);
   });
 });
 
 describe('toolTargets agrees with checkAction', () => {
-  it('every listed tile is legal, every other tile in a wide box is not (all real rooms, many states)', () => {
+  it('every listed tile is legal, every other tile in a wide box is not (all tools, all real rooms)', () => {
     const p = realRoomsAsStarts();
+    const allTools = p.tools.map((t) => t.id);
     for (let seed = 0; seed < 30; seed++) {
       const rng = createRng(seed + 101);
-      let s = newHeist(p, opts(seed));
+      let s = newHeist(p, opts(seed, { loadout: allTools }));
       for (let n = 0; n < 15 && s.phase === 'player'; n++) {
-        const listed = toolTargets(s, 0, p);
-        const key = (v: { x: number; y: number }) => `${v.x},${v.y}`;
-        const set = new Set(listed.map(key));
         const me = playerPos(s);
-        for (let y = me.y - 5; y <= me.y + 5; y++) {
-          for (let x = me.x - 5; x <= me.x + 5; x++) {
-            const ok = checkAction(s, use(x, y), p) === null;
-            expect(ok, `seed ${seed} (${x},${y})`).toBe(set.has(`${x},${y}`));
+        allTools.forEach((toolId, slot) => {
+          const listed = toolTargets(s, slot, p);
+          const set = new Set(listed.map((v) => `${v.x},${v.y}`));
+          for (let y = me.y - 7; y <= me.y + 7; y++) {
+            for (let x = me.x - 7; x <= me.x + 7; x++) {
+              const ok = checkAction(s, { kind: 'useTool', slot, target: { x, y } }, p) === null;
+              expect(ok, `seed ${seed} ${toolId} (${x},${y})`).toBe(set.has(`${x},${y}`));
+            }
           }
-        }
-        for (const t of listed) {
-          expect(manhattan(me, t)).toBeLessThanOrEqual(3);
-          expect(isWalkable(s.grid, t)).toBe(true);
-        }
+          const range = p.tools.find((t) => t.id === toolId)!.range;
+          for (const t of listed) {
+            expect(manhattan(me, t)).toBeLessThanOrEqual(range);
+            expect(isWalkable(s.grid, t)).toBe(true);
+          }
+        });
         const legal = legalActions(s, p);
         s = step(s, legal[rng.int(0, legal.length - 1)]!, p).state;
       }

@@ -14,12 +14,13 @@
  * step() never mutates its input: it works on a structuredClone.
  */
 import { runAnimalPhase } from './animals';
-import type { StepCtx } from './ctx';
-import { runEnemyPhase, planIntents } from './enemies';
+import { fireRules } from '../rules/engine';
+import { newCtx } from './ctx';
+import { planIntents, runEnemyPhase, syncIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos, tileAt } from './grid';
 import { districtOf, stepsPerTurn } from './heist';
 import { createRng } from './rng';
-import { applyUseTool, checkUseTool, toolTargets } from './tools';
+import { applyPush, applyUseTool, checkPush, checkUseTool, toolTargets } from './tools';
 import { DIRS, type Action, type ContentPack, type Entity, type GameEvent, type GameState, type Phase, type StepResult, type Vec2 } from './types';
 import { isBlocked, playerEntity } from './world';
 
@@ -71,6 +72,7 @@ export function checkAction(state: GameState, action: Action, pack: ContentPack)
     case 'useTool':
       return checkUseTool(state, action.slot, action.target, pack);
     case 'push':
+      return checkPush(state, action.targetId, action.dir);
     case 'openVault':
       return 'not implemented in the engine yet';
   }
@@ -104,8 +106,8 @@ export function pathTo(state: GameState, target: Vec2): Vec2[] | null {
 }
 
 /**
- * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, useTool (slot asc,
- * targets row-major), endTurn.
+ * Legal actions in a stable order: single-step moves (N, E, S, W), pickups, pushes, useTool
+ * (slot asc, targets row-major), endTurn.
  * Multi-step moves are also legal in step() but are not enumerated here (they are just
  * sequences of single steps); use pathTo for those.
  */
@@ -123,6 +125,9 @@ export function legalActions(state: GameState, pack: ContentPack): Action[] {
     for (const e of Object.values(state.entities)) {
       const a: Action = { kind: 'pickup', targetId: e.id };
       if (e.kind === 'loot' && checkAction(state, a, pack) === null) actions.push(a);
+    }
+    for (const e of Object.values(state.entities)) {
+      for (const dir of DIRS) if (checkPush(state, e.id, dir) === null) actions.push({ kind: 'push', targetId: e.id, dir });
     }
     state.player.loadout.forEach((_, slot) => {
       for (const target of toolTargets(state, slot, pack)) actions.push({ kind: 'useTool', slot, target });
@@ -146,9 +151,9 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
   if (reason !== null) throw new IllegalActionError(reason, action);
 
   const s = structuredClone(state);
-  const events: GameEvent[] = [];
+  const ctx = newCtx(s, pack, createRng(s.rngState));
+  const events = ctx.events;
   const player = playerEntity(s);
-  const ctx: StepCtx = { s, pack, events, rng: createRng(s.rngState), applied: new Set() };
 
   switch (action.kind) {
     case 'move':
@@ -176,12 +181,22 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
 
     case 'useTool':
       applyUseTool(ctx, action.slot, action.target);
+      syncIntents(ctx);
+      break;
+
+    case 'push':
+      applyPush(ctx, action.targetId, action.dir);
+      syncIntents(ctx);
       break;
 
     case 'endTurn':
       s.phase = 'enemy';
       events.push({ kind: 'phaseChanged', from: 'player', to: 'enemy' });
-      runEnemyPhase(s, pack, events);
+      // 'everyTurn' rules (e.g. dogs chase chickens) at the start of the enemy phase; any intent
+      // they change is re-announced before that enemy acts
+      fireRules(ctx, 'everyTurn', Object.values(s.entities).map((e) => ({ source: e, targets: Object.values(s.entities) })));
+      syncIntents(ctx);
+      runEnemyPhase(ctx);
       if ((s.phase as Phase) !== 'lost') runAnimalPhase(ctx);
       s.stats.turns += 1;
       if ((s.phase as Phase) === 'lost') break; // caught with no hearts left; phaseChanged already emitted
@@ -190,6 +205,7 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
       s.player.movesLeft = stepsPerTurn(districtOf(pack, s.districtId), s.player.carriedValue);
       s.player.actionUsed = false;
       planIntents(s, pack, events);
+      ctx.replan.clear();
       s.phase = 'player';
       events.push({ kind: 'phaseChanged', from: 'enemy', to: 'player' });
       break;
