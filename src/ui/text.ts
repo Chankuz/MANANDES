@@ -2,13 +2,12 @@ import type { ContentPack, TextPool } from '../core/types';
 
 /**
  * Keys the client uses that text.json does not have yet (requested in
- * docs/handoff/C-to-K-ui-keys.md). Used only while the key is missing; delete each
+ * docs/handoff/C-to-K-ui-keys-2.md). Used only while the key is missing; delete each
  * entry once the Content agent adds it.
  */
 const PENDING_UI_TEXT: Record<string, string> = {
-  'ui.hudStatus': 'TURN {turn}  ·  MOVES {moves}/{maxMoves}{load}  ·  HEARTS {hearts}/{maxHearts}  ·  LOOT {loot}  ·  seed {seed}',
+  'ui.hudLoad': 'LOOT {loot}  ·  {steps} steps/turn{load}',
   'ui.heavyLoad': ' (heavy load)',
-  'ui.toastNoMoves': 'No moves left. SPACE ends the turn.',
   'ui.toolNoTargets': 'No free tile in range for that.',
   'ui.lootGain': '+{n}',
   'ui.endStats': 'Loot: {loot}   ·   Turns: {turns}',
