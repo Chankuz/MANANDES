@@ -28,3 +28,9 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `extraRiot` (countermeasure, loudGreedy) — +1 riotCop (shield, bees useless) for loud, greedy runs.
 - `ui.*` lines for C: controlsHint, toastUnreachable, caught, heistWon, heistLost, usesLeft (`{n}` = number placeholder).
 - `decoyDrawsAnimals` + `animalsFindDecoy` (rules) — core rule #1 in both placement orders: animals run to a decoy for 3 turns (scarecrow + chickens = guards watch a chicken party). No maxDistance, rooms are small.
+- `mudSlides` (rule #3) — walkers on slippery slide 2, collision stuns 1; excludes `flying` and `heavy` (heavy is rule #7).
+- `hayBlocksSight` (rule #4) — `sightBlock` cuts cones; counters cameras.
+- `dogsChaseChickens` (rule #5) — everyTurn lure 1 turn (re-fires while chickens live), priority 20 so it beats other dog lures.
+- `beesBounceOffShields` (rule #6) — nullify, priority 100; bees vs `shield`/`flying`.
+- `heavySlidesOnMud` (rule #7) — onEnterTile slippery + heavy → slide 20 (stops at the first blocker). Uses onEnterTile, not the sketch's onPush, because onPush can't see the mud.
+- `rakeFromBehind` / `rakeFacing` / `rakeAwareGuard` (rule #8) — knockout vs 2 non-overlapping fail cases (lose a heart + bark `barks.rakeFail`). Raking non-guards matches nothing.

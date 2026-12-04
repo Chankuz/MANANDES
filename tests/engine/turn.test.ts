@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAction, engine, IllegalActionError, legalActions, LOOT_VALUE, newHeist, pathTo, step } from '../../src/core';
+import { checkAction, engine, IllegalActionError, legalActions, newHeist, pathTo, step } from '../../src/core';
 import { DEFAULT_LEGEND } from '../../src/content/schema';
 import { createRng } from '../../src/core/rng';
 import type { Action, GameState } from '../../src/core/types';
@@ -44,7 +44,11 @@ describe('newHeist', () => {
       expect(s.grid.width * s.grid.height, room.id).toBe(room.rows.length * room.rows[0]!.length);
       expect(ents.filter((e) => e.kind === 'player'), room.id).toHaveLength(1);
       expect(enemies.length, room.id).toBe(count((sp) => sp !== undefined && enemyIds.has(sp)));
-      expect(s.stats.lootAvailable, room.id).toBe(count((sp) => sp === 'loot') * LOOT_VALUE);
+      const loot = ents.filter((e) => e.kind === 'loot');
+      const { min, max } = all.districts.find((d) => d.id === 'branch')!.lootValue;
+      expect(loot.length, room.id).toBe(count((sp) => sp === 'loot'));
+      for (const l of loot) expect(l.value! >= min && l.value! <= max, `${room.id} ${l.id}`).toBe(true);
+      expect(s.stats.lootAvailable, room.id).toBe(loot.reduce((sum, l) => sum + l.value!, 0));
       for (const e of enemies) expect(e.intent, `${room.id} ${e.id}`).toBeDefined();
       for (let i = 0; i < 5; i++) s = step(s, legalActions(s, p)[0]!, p).state;
     }
@@ -197,7 +201,7 @@ describe('purity and determinism', () => {
     let s = newHeist(pack, opts(seed));
     const states = [s];
     const actions: Action[] = [];
-    while (s.turn <= turns) {
+    while (s.turn <= turns && s.phase === 'player') {
       const legal = legalActions(s, pack);
       const a = legal[rng.int(0, legal.length - 1)]!;
       actions.push(a);

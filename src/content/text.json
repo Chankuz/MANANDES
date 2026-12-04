@@ -50,7 +50,8 @@
     { "key": "dossier.cmExtraRiot", "text": "Subject is loud and grabs everything. Riot squad on standby by the snack machine." }
   ],
   "barks": [
-    { "key": "barks.caughtOnce", "text": "Ow. That's my good overalls.", "when": ["caught"] }
+    { "key": "barks.caughtOnce", "text": "Ow. That's my good overalls.", "when": ["caught"] },
+    { "key": "barks.rakeFail", "text": "He saw that coming. So did my back.", "when": ["rakeFail"] }
   ],
   "bankLetters": [
     { "key": "bankLetters.foreclosure", "text": "Dear Valued Customer, your farm now belongs to us. Kind regards, The Bank." }
