@@ -24,4 +24,5 @@ export const engine: EngineApi = { newHeist, legalActions, step, heistResult };
 export { newHeist, PLAYER_ID, PLAYER_MOVES_PER_TURN, stepsPerTurn } from './heist';
 export { legalActions, step, checkAction, pathTo, IllegalActionError } from './turn';
 export { createRng } from './rng';
+export { toolTargets } from './tools';
 export { parseRoom, tileAt, isWalkable, DIR_VEC } from './grid';

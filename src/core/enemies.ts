@@ -12,6 +12,7 @@
  */
 import { catchPlayer } from '../combat/catch';
 import { DIR_VEC, addVec, dirBetween, samePos, tileAt } from './grid';
+import { findPath } from './pathing';
 import { pick } from './rng';
 import type { ContentPack, Dir, EnemyDef, Entity, GameEvent, GameState, Intent, Rng, Vec2 } from './types';
 import { enemiesOf, playerEntity } from './world';
@@ -63,20 +64,37 @@ export function initEnemies(state: GameState, pack: ContentPack, rng: Rng): void
   }
 }
 
-function planIntent(e: Entity, def: EnemyDef): Intent {
+function planIntent(state: GameState, e: Entity, def: EnemyDef, events: GameEvent[]): Intent {
+  // Investigating: keep heading for the noise; on arrival (or if unreachable) give up → unaware.
+  if (e.intent?.kind === 'investigate') {
+    const target = e.intent.target;
+    const path = samePos(e.pos, target) ? null : findPath(state, e.pos, target);
+    if (path && path.length > 0) return { kind: 'investigate', target, path: path.slice(0, def.speed) };
+    if (e.awareness === 'suspicious') {
+      events.push({ kind: 'awarenessChanged', entityId: e.id, from: 'suspicious', to: 'unaware' });
+      e.awareness = 'unaware';
+    }
+  }
   const route = e.patrol;
   if (def.behaviour === 'patrol' && route && route.length > 1 && def.speed > 0) {
     const i = e.patrolIndex ?? 0;
+    const home = route[i]!;
+    if (!samePos(e.pos, home)) {
+      // off the route (after investigating): walk back to where it left
+      const back = findPath(state, e.pos, home);
+      return back && back.length ? { kind: 'move', path: back.slice(0, def.speed) } : { kind: 'wait' };
+    }
     const path = Array.from({ length: def.speed }, (_, k) => ({ ...route[(i + k + 1) % route.length]! }));
     return { kind: 'move', path };
   }
+  // Behaviours without engine support yet (rotate, scent, fly, ...) stand still.
   return { kind: 'wait' };
 }
 
 /** Set every enemy's intent for the coming player turn, emitting one 'intentChanged' per enemy. */
 export function planIntents(state: GameState, pack: ContentPack, events: GameEvent[]): void {
   for (const e of enemiesOf(state)) {
-    e.intent = planIntent(e, enemyDef(pack, e));
+    e.intent = planIntent(state, e, enemyDef(pack, e), events);
     events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(e.intent) });
   }
 }
