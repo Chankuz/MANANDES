@@ -36,6 +36,7 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `extraRiot` (countermeasure, loudGreedy) — +1 riotCop (shield, bees useless) for loud, greedy runs.
 - `ui.*` lines for C: controlsHint, toastUnreachable, caught, heistWon, heistLost, usesLeft (`{n}` = number placeholder).
 - `ui.hudStatus` (`{turn}` `{moves}` `{hearts}` `{maxHearts}` `{seed}`), `ui.toastNoMoves`; `ui.controlsHint` now lists 1-3 tool · ESC cancel (C-to-K-ui-keys).
+- (K-09, C-04 batch) `ui.hudStatus` adds `{maxMoves}` `{load}` `{loot}`; `ui.heavyLoad` (fills `{load}`, keeps leading space), `ui.lootGain` (`{n}`), `ui.endStats` (`{loot}` `{turns}`), `ui.endRetry`.
 - `decoyDrawsAnimals` + `animalsFindDecoy` (rules) — core rule #1 in both placement orders: animals run to a decoy for 3 turns (scarecrow + chickens = guards watch a chicken party). No maxDistance, rooms are small.
 - `mudSlides` (rule #3) — walkers on slippery slide 2, collision stuns 1; excludes `flying` and `heavy` (heavy is rule #7).
 - `hayBlocksSight` (rule #4) — `sightBlock` cuts cones; counters cameras.
