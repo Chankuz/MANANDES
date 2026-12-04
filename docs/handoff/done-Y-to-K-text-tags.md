@@ -8,3 +8,4 @@
 - How to test: `npm test -- tests/city/dossier.test.ts`.
 - Urgency: normal (fallbacks work with today's pools)
 - Resolved by K-08 (2026-12-05): headline/dossier tags match; Y switched bank letters to K's tags (debtCleared > debtHalf > paymentReceived > countermeasureAdded > debtUpdate; untagged foreclosure = fallback).
+- Y-04 fix (2026-12-05): name fallback `dossier.cm<Id>` dropped — K-08 dossier lines carry `cm:<id>` tags. Extra tags Y emits that K doesn't use yet (harmless): `sneaky` `chaotic` `greedy` `firstHeist`.
