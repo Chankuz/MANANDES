@@ -20,6 +20,14 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `lobbySimple` (room, start/tutorial, 11×7) — one guard patrols an open row; straight walk P→exit, 2 loot off the path. Teaches intent reading.
 - `tellerHall` (room, normal, 17×9) — wall with a door splits the hall; 2 guards (one per half), loot in the 4 corners. Rewards lures that pull a guard off the door.
 - `depositBoxes` (room, normal, 19×11) — enter bottom, exit top via a 1-wide corridor a guard patrols; box blocks give cover. Counters rushing the exit; wants a decoy or noise to clear the corridor.
+- `staffEntrance` (room, start, 13×7) — two halves joined by one door; the guard's patrol row runs through it. Teaches timing a gap.
+- `atmLobby` (room, start, 15×8) — first camera (`c`) in the open, guard behind a block. Teaches the hay bale vs camera (rule #4).
+- `cashierRow` (room, normal, floors 0–1, 19×9) — 3 counter clerks behind a counter with gaps, loot behind them, a guard in the hall. Counters greed; wants a decoy or sneaking.
+- `breakRoom` (room, normal, floors 0–1, 15×9) — cleaner bot (`b`) in the top room, guard patrolling the entry row, exit at the bottom. Mud/hay get cleaned here; a cow bell pulls the bot away.
+- `managerOffice` (room, normal, floors 0–1, 15×9) — camera + clerk guarding the loot rooms, guard on the bottom row to the exit.
+- `kennelOffice` (room, normal, floors 1–2, 17×9) — police dog (`d`) in a side office, guard in the main room. Chickens (rule #5).
+- `atrium` (room, normal, floors 1–2, 19×11) — open hall with pillar pairs, patrol drone (`o`) + guard. Bees are useless; hay bales/pillars for cover.
+- `checkpoint` (room, normal, floors 1–2, 17×9) — dividing wall with a laser gate (`L`) as the short cut; the long way round passes a riot cop (`r`). Timing vs mud.
 - `routeGuards` (countermeasure, routeRepeat) — +1 mallGuard placed on the player's favourite route.
 - `motionSensors` (countermeasure, stealth) — +2 sensors; sneaking past sight cones stops being free.
 - `animalSpeakers` (countermeasure) — answers heavy animal use: animals are ignored.
