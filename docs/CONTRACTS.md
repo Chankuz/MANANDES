@@ -1,4 +1,4 @@
-# CONTRACTS — v0 (2026-12-04)
+# CONTRACTS — v1 (2026-12-04)
 
 Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtime validation of content JSON). This page explains them. **Only the Lead edits these.** Need a change → `docs/handoff/<you>-to-L-contracts-<topic>.md`; the Lead bumps `CONTRACTS_VERSION` and notes it in `docs/LOG.md`.
 
@@ -18,7 +18,7 @@ Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtim
 
 1. **Pure + immutable engine.** `step(state, action, pack)` returns a *new* `GameState` plus `GameEvent[]`; it never mutates the input. Bots can branch/replay; the client animates events.
 2. **Determinism.** RNG state is `GameState.rngState` (a number). Same seed + same actions ⇒ identical states. No `Math.random()` in logic.
-3. **One turn** = `movesLeft` steps (3, reduced by greed: 3→2→1) + one non-move action, any order, then `{kind:'endTurn'}`. Moves may be split.
+3. **One turn** = `movesLeft` steps (3, reduced by greed via `DistrictDef.greedThresholds`: 3→2→1) + one non-move action, any order, then `{kind:'endTurn'}`. Moves may be split.
 4. **Intent is a promise.** Each enemy's `intent` is shown before the player acts. The enemy phase executes exactly that intent, unless a reaction during the player's turn changed it — then an `intentChanged` event fires first.
 5. **Awareness:** `unaware → suspicious (investigate) → alert (chase)`.
 6. **Heat** is 0..100 for the whole level.
@@ -47,3 +47,4 @@ For K and E to agree on. In `rules.json` so far: #1 (`decoyDrawsAnimals` + `anim
 
 ## Change log
 - **v0 (2026-12-04)** — initial contracts (Lead, Phase 0).
+- **v1 (2026-12-04)** — `DistrictDef.lootValue {min,max}` (each `$` rolled with the seeded RNG) and `DistrictDef.greedThresholds` (ascending; steps/turn = max(1, 3 − thresholds reached)); answers `E-to-L-contracts-loot`. `Entity.lifetime?` for temporary spawns (chickens, bees, decoys). Branch district: loot 80–150, thresholds [300, 600].

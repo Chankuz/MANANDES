@@ -184,6 +184,8 @@ export const DistrictDefSchema = z
     bossId: id.optional(),
     paletteKey: z.string().min(1),
     escapeTurns: z.int().positive(),
+    lootValue: z.object({ min: z.int().positive(), max: z.int().positive() }).strict(),
+    greedThresholds: z.array(z.int().positive()),
   })
   .strict();
 
@@ -248,6 +250,10 @@ export function crossCheck(pack: ContentPack): string[] {
   for (const d of pack.districts) {
     needKey(`district ${d.id}`, d.nameKey);
     if (d.roomsPerFloor.min > d.roomsPerFloor.max) problems.push(`district ${d.id}: roomsPerFloor.min > max`);
+    if (d.lootValue.min > d.lootValue.max) problems.push(`district ${d.id}: lootValue.min > max`);
+    if (d.greedThresholds.some((t, i) => i > 0 && t <= d.greedThresholds[i - 1]!)) {
+      problems.push(`district ${d.id}: greedThresholds must be strictly ascending`);
+    }
     for (const p of d.enemyPool) {
       if (!enemyIds.has(p.enemyId)) problems.push(`district ${d.id}: unknown enemy '${p.enemyId}'`);
     }

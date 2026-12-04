@@ -1,7 +1,7 @@
 /**
  * Barn to Bank — shared contracts.
  *
- * CONTRACTS_VERSION 0 (2026-12-04). Owned by the Lead. Other agents: do NOT edit.
+ * CONTRACTS_VERSION 1 (2026-12-04). Owned by the Lead. Other agents: do NOT edit.
  * Need a change? Write docs/handoff/<you>-to-L-contracts-<topic>.md.
  * Human-readable explanation: docs/CONTRACTS.md.
  *
@@ -10,7 +10,7 @@
  * - Everything serialisable (plain JSON) so GameState can be cloned, saved and replayed.
  */
 
-export const CONTRACTS_VERSION = 0;
+export const CONTRACTS_VERSION = 1;
 
 // ─── Basics ──────────────────────────────────────────────────────────────────
 
@@ -135,6 +135,8 @@ export interface Entity {
   patrol?: Vec2[];
   /** loot only */
   value?: number;
+  /** temporary entities (chickens, bees, decoys): turns until removed; omitted = permanent */
+  lifetime?: number;
 }
 
 // ─── Intents (enemy) ─────────────────────────────────────────────────────────
@@ -446,6 +448,13 @@ export interface DistrictDef {
   paletteKey: string;
   /** escape countdown after the vault opens (design: 6–8) */
   escapeTurns: number;
+  /** value of one '$' pile, rolled per pile with the seeded RNG (v1) */
+  lootValue: { min: number; max: number };
+  /**
+   * Greed (v1): ascending carried-value thresholds. Steps per turn =
+   * max(1, 3 - number of thresholds reached). E.g. [300, 600] → 3 / 2 / 1 steps.
+   */
+  greedThresholds: number[];
 }
 
 export const TEXT_POOLS = ['ui', 'names', 'headlines', 'dossier', 'barks', 'bankLetters'] as const;

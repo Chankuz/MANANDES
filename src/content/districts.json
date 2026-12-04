@@ -7,6 +7,8 @@
     "roomsPerFloor": { "min": 5, "max": 7 },
     "enemyPool": [{ "enemyId": "mallGuard", "weight": 1 }],
     "paletteKey": "district1",
-    "escapeTurns": 7
+    "escapeTurns": 7,
+    "lootValue": { "min": 80, "max": 150 },
+    "greedThresholds": [300, 600]
   }
 ]
