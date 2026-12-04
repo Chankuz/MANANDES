@@ -36,8 +36,8 @@ Order within each owner is top-down. Contracts are v1 (`lootValue`, `greedThresh
 | E-06 | Scarecrow + rule #1: `spawnDecoy` (lifetime from params), `lure` effect; `decoyDrawsAnimals` + `animalsFindDecoy` both orders; interaction test: lured chickens still draw the guard (per `docs/handoff/K-to-E-rules-decoy-animals.md`) | E | todo | E-05 | tests for both orders, not-firing case, interaction; handoff moved to `done-` |
 | K-02 | Remaining Tier 0 enemy defs (8 total): `cctvCamera`, `policeDog`, `counterClerk`, `patrolDrone`, `riotCop`, `cleanerBot`, `laserGate` + name lines + content-notes | K | done | — | `validate:content` passes; 8 enemies |
 | K-03 | Remaining Tier 0 tools (7 total): `beehive`, `hayBale`, `mudBucket`, `rake`, `cowBell` + name/desc lines | K | done | — | `validate:content` passes; 7 tools, all `uses: 2` except cow bell per design |
-| K-04 | Rules #3–#8 as RuleDefs (see CONTRACTS.md table) | K | doing | K-02, K-03 | `validate:content` passes; 9+ rules; each has a one-line description |
-| K-05 | Rooms toward 10–12 total, incl. ≥2 more `start` rooms; may use new enemy chars via `legend` (e.g. `d` policeDog) | K | todo | K-02 | `validate:content` passes; ≥3 start rooms; Q's `--all-rooms` bot run has 0 errors |
+| K-04 | Rules #3–#8 as RuleDefs (see CONTRACTS.md table) | K | done | K-02, K-03 | `validate:content` passes; 9+ rules; each has a one-line description |
+| K-05 | Rooms toward 10–12 total, incl. ≥2 more `start` rooms; may use new enemy chars via `legend` (e.g. `d` policeDog) | K | doing | K-02 | `validate:content` passes; ≥3 start rooms; Q's `--all-rooms` bot run has 0 errors |
 | K-06 | All 6 countermeasures + dossier lines + `ui.*` lines C needs (controls hint, unreachable toast, caught, won/lost) | K | done | — | `validate:content` passes; 6 countermeasures |
 | C-03 | Tool bar: keys 1–3 select a loadout slot, highlight tiles within `ToolDef.range`, click sends `useTool`; show uses left; engine errors shown via toast | C | done | — | `npm run e2e` passes; screenshot with a slot selected |
 | C-04 | Caught / hearts / won / lost feedback: react to `caught`, `phaseChanged`; simple end panel with R to retry; auto-pickup feedback (floating number) | C | todo | E-03, E-04 | `npm run e2e` passes; screenshots of caught + won |
@@ -46,6 +46,7 @@ Order within each owner is top-down. Contracts are v1 (`lootValue`, `greedThresh
 | Y-02 | Player profile: fold a `HeistResult` into `PlayerProfile`; derived features per `ProfileFeature` (route repeat, stealth, animal use, terrain use, blind spots, loud/greedy) as 0..1 scores | Y | done | Y-01 | tests with hand-made HeistResults |
 | Y-03 | Bandit: Thompson sampling (Beta via seeded RNG) picks 2 of 6 countermeasures; priors weighted by profile features; reward update after a heist; 3 judge sample profiles (sneaky / chaotic / greedy) | Y | doing | Y-02 | test: the 3 sample profiles pick different countermeasure pairs (≥80% of 200 seeds pick the matching counter) and the same seed ⇒ same pick |
 | Q-02 | Remove the favicon allow-list from e2e (B-01) | Q | done | — | `npm run e2e` passes without the allow-list |
+| E-07 | Rules #3–#8 in the engine per `docs/handoff/K-to-E-rules-3-8.md` and CONTRACTS §7 rule semantics (needs the matching tools: mud, hay bale, bees, rake; dog/camera/riot behaviour only as far as the rules need) | E | todo | E-06 | rule tests: fires / does not fire / one interaction each; bot 0 errors |
 | Q-03 | Bot invariants for catching/greed/win (hearts never < 0, phase transitions valid); sneaky + chaotic bots once tools exist | Q | todo | E-05 | `npm run bot -- --seeds 100 --all-rooms` 0 errors, deterministic |
 
 ## Bugs (QA files them here, tagged with the owner)
