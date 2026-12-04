@@ -78,18 +78,17 @@ export function pickLine(lines: readonly TextLine[], tags: Iterable<string>, rng
   return best[rng ? rng.int(0, best.length - 1) : 0] ?? null;
 }
 
-/** "routeGuards" → "dossier.cmRouteGuards": the key-name convention used before lines carry cm: tags. */
-const cmKey = (id: CountermeasureId): string => `dossier.cm${id[0]!.toUpperCase()}${id.slice(1)}`;
-
-/** Lines about one countermeasure: tagged `cm:<id>` (respecting their other tags), else the conventional key. */
+/** A line about one countermeasure: tagged `cm:<id>` and all its other tags matching; null if the pack has none. */
 function countermeasureLine(lines: readonly TextLine[], id: CountermeasureId, tags: Set<string>, rng: Rng): TextLine | null {
   const tag = `cm:${id}`;
-  const tagged = lines.filter((l) => whenOf(l).includes(tag));
-  return pickLine(tagged, tags, rng) ?? lines.find((l) => l.key === cmKey(id) && whenOf(l).length === 0) ?? null;
+  return pickLine(
+    lines.filter((l) => whenOf(l).includes(tag)),
+    tags,
+    rng,
+  );
 }
 
-const isCmLine = (l: TextLine): boolean =>
-  whenOf(l).some((t) => t.startsWith('cm:')) || /^dossier\.cm[A-Z]/.test(l.key);
+const isCmLine = (l: TextLine): boolean => whenOf(l).some((t) => t.startsWith('cm:'));
 
 /**
  * The dossier page for one finished heist.

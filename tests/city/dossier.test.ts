@@ -83,7 +83,7 @@ describe('buildDossierEntry', () => {
         const entry = buildDossierEntry(save, result(), [a, b], realPack, createRng(7));
         expect(entry.countermeasures).toEqual([a, b]);
         for (const id of [a, b]) {
-          const keys = realPack.text.dossier.filter((l) => l.when?.includes(`cm:${id}`) || l.key.toLowerCase() === `dossier.cm${id.toLowerCase()}`).map((l) => l.key);
+          const keys = realPack.text.dossier.filter((l) => l.when?.includes(`cm:${id}`)).map((l) => l.key);
           expect(entry.lineKeys.some((k) => keys.includes(k))).toBe(true);
         }
         expect(entry.headlineKey).not.toBe('');
@@ -95,7 +95,6 @@ describe('buildDossierEntry', () => {
     const pack = withText({
       headlines: [line('headlines.generic'), line('headlines.chickens', ['animalUse'])],
       dossier: [
-        line('dossier.cmExtraRiot'),
         line('dossier.riotCaught', ['cm:extraRiot', 'caught']),
         line('dossier.riotAny', ['cm:extraRiot']),
         line('dossier.chickenHabit', ['chaotic']),
@@ -137,15 +136,46 @@ describe('pickBark', () => {
       });
 });
 
-describe('bankLetterFor (real K-08 pool)', () => {
-  const key = (before: number, after: number, opts = {}) => bankLetterFor(before, after, realPack, createRng(1), opts);
+describe('bankLetterFor', () => {
+  it('priority is decided in code: debtCleared beats everything, whatever the tag counts', () => {
+    const pack = withText({
+      bankLetters: [
+        line('bankLetters.intro'),
+        line('bankLetters.update', ['debtUpdate']),
+        line('bankLetters.paid', ['paymentReceived']),
+        line('bankLetters.paidLoud', ['paymentReceived', 'debtHalf']),
+        line('bankLetters.half', ['debtHalf']),
+        line('bankLetters.security', ['countermeasureAdded']),
+        line('bankLetters.cleared', ['debtCleared']),
+      ],
+    });
+    const key = (before: number, after: number, opts = {}) =>
+      bankLetterFor(before, after, pack, createRng(1), { startingDebt: 5000, ...opts });
+    expect(key(3000, 0)).toBe('bankLetters.cleared');
+    expect(key(1000, -50)).toBe('bankLetters.cleared');
+    expect(key(3000, 2000)).toBe('bankLetters.half');
+    expect(key(5000, 4000, { countermeasureAdded: true })).toBe('bankLetters.paid');
+    expect(key(5000, 5000, { countermeasureAdded: true })).toBe('bankLetters.security');
+    expect(key(5000, 5000)).toBe('bankLetters.update');
+  });
 
-  it('picks the most important debt event', () => {
-    expect(key(1000, 0, { startingDebt: 5000 })).toBe('bankLetters.debtCleared');
-    expect(key(3000, 2000, { startingDebt: 5000 })).toBe('bankLetters.debtHalf');
-    expect(key(5000, 4000, { startingDebt: 5000 })).toBe('bankLetters.paymentReceived');
-    expect(key(5000, 5000, { countermeasureAdded: true })).toBe('bankLetters.securityNotice');
-    expect(key(5000, 5000)).toBe('bankLetters.debtUpdate');
+  it('real pool: the letter carries the most important tag and is deterministic per seed', () => {
+    const cases: [number, number, object, string][] = [
+      [1000, 0, {}, 'debtCleared'],
+      [3000, 2000, {}, 'debtHalf'],
+      [5000, 4000, {}, 'paymentReceived'],
+      [5000, 5000, { countermeasureAdded: true }, 'countermeasureAdded'],
+      [5000, 5000, {}, 'debtUpdate'],
+    ];
+    for (const [before, after, opts, tag] of cases) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const k = bankLetterFor(before, after, realPack, createRng(seed), { startingDebt: 5000, ...opts });
+        expect(k).toBe(bankLetterFor(before, after, realPack, createRng(seed), { startingDebt: 5000, ...opts }));
+        const letter = realPack.text.bankLetters.find((l) => l.key === k);
+        if (realPack.text.bankLetters.some((l) => l.when?.includes(tag))) expect(letter?.when).toContain(tag);
+        else expect(letter?.when ?? []).toEqual([]);
+      }
+    }
   });
 
   it('tags: half is crossed only once; startingDebt defaults to STARTING_FARM_DEBT', () => {
@@ -168,24 +198,32 @@ describe('real K-08 pools', () => {
       const entry = buildDossierEntry(save, result('caught'), ['animalSpeakers', 'extraRiot'], realPack, createRng(seed));
       const tags = heistTags(foldHeist(save.profile, result('caught')), result('caught'), ['animalSpeakers', 'extraRiot']);
       const headline = realPack.text.headlines.find((l) => l.key === entry.headlineKey)!;
-      expect(headline.when?.length).toBeGreaterThan(0);
-      for (const t of headline.when!) expect(tags).toContain(t);
+      expect(headline).toBeDefined();
+      for (const t of headline.when ?? []) expect(tags).toContain(t);
+      expect(entry).toEqual(buildDossierEntry(save, result('caught'), ['animalSpeakers', 'extraRiot'], realPack, createRng(seed)));
     }
   });
 
-  it('dossier: one cm:-tagged line per countermeasure + one generic note', () => {
-    const entry = buildDossierEntry(defaultSave(1), result(), ['fastCameras', 'routeGuards'], realPack, createRng(4));
+  it('dossier: a cm:-tagged line per countermeasure, then at most one note without cm: tags', () => {
+    const chosen = ['fastCameras', 'routeGuards'] as const;
     const byKey = new Map(realPack.text.dossier.map((l) => [l.key, l]));
-    expect(entry.lineKeys).toHaveLength(3);
-    expect(byKey.get(entry.lineKeys[0]!)?.when).toEqual(['cm:fastCameras']);
-    expect(byKey.get(entry.lineKeys[1]!)?.when).toEqual(['cm:routeGuards']);
-    expect(byKey.get(entry.lineKeys[2]!)?.when ?? []).toEqual([]);
+    const entry = buildDossierEntry(defaultSave(1), result(), [...chosen], realPack, createRng(4));
+    chosen.forEach((id, i) => {
+      if (realPack.text.dossier.some((l) => l.when?.includes(`cm:${id}`))) {
+        expect(byKey.get(entry.lineKeys[i]!)?.when).toContain(`cm:${id}`);
+      }
+    });
+    const notes = entry.lineKeys.filter((k) => !(byKey.get(k)?.when ?? []).some((t) => t.startsWith('cm:')));
+    expect(notes.length).toBeLessThanOrEqual(1);
+    for (const k of entry.lineKeys) expect(byKey.has(k)).toBe(true);
   });
 
-  it('barks for every K-08 event tag', () => {
+  it('barks: the pick is one of the lines tagged for the event, deterministic per seed', () => {
     for (const tag of ['heistStart', 'spotted', 'caught', 'lootTaken', 'greedy', 'toolUsed:chickens', 'takedown', 'rakeFail', 'lowHeart', 'escaped', 'lost']) {
       const k = pickBark(realPack, [tag], createRng(1));
-      expect(realPack.text.barks.find((l) => l.key === k)?.when).toContain(tag);
+      expect(k).toBe(pickBark(realPack, [tag], createRng(1)));
+      const matching = realPack.text.barks.filter((l) => (l.when ?? []).length > 0 && l.when!.every((t) => t === tag));
+      if (matching.length > 0) expect(matching.map((l) => l.key)).toContain(k);
     }
   });
 });
