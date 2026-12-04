@@ -14,8 +14,10 @@ export interface StepCtx {
   replan: Set<string>;
   /** "<entityId>:<statusKind>" added during this step; not ticked down until the next enemy phase */
   fresh: Set<string>;
+  /** enemies that already spotted the player during this step (one spotting per enemy per step) */
+  spotted: Set<string>;
 }
 
 export function newCtx(s: GameState, pack: ContentPack, rng: Rng): StepCtx {
-  return { s, pack, events: [], rng, applied: new Set(), replan: new Set(), fresh: new Set() };
+  return { s, pack, events: [], rng, applied: new Set(), replan: new Set(), fresh: new Set(), spotted: new Set() };
 }

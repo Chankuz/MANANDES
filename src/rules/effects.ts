@@ -8,6 +8,7 @@
 import { loseHeart } from '../combat/catch';
 import type { StepCtx } from '../core/ctx';
 import { DIR_VEC, addVec, isWalkable } from '../core/grid';
+import { raiseHeat } from '../core/heat';
 import { findPath } from '../core/pathing';
 import type { Effect, Entity, Status, Vec2 } from '../core/types';
 import { entitiesAt, isKnockedOut } from '../core/world';
@@ -124,14 +125,8 @@ export function applyEffect(ctx: StepCtx, eff: Effect, source: Entity, target: E
     case 'bark':
       ctx.events.push({ kind: 'bark', lineKey: eff.lineKey });
       return true;
-    case 'addHeat': {
-      const from = ctx.s.heat;
-      ctx.s.heat = Math.max(0, Math.min(100, from + eff.amount));
-      if (ctx.s.heat === from) return false;
-      ctx.s.stats.maxHeat = Math.max(ctx.s.stats.maxHeat, ctx.s.heat);
-      ctx.events.push({ kind: 'heatChanged', from, to: ctx.s.heat });
-      return true;
-    }
+    case 'addHeat':
+      return raiseHeat(ctx.s, eff.amount, ctx.events);
     default:
       // 'blockSight' is a query effect (see src/core/sight.ts); 'nullify' is handled by fireRules.
       return false;

@@ -3,7 +3,7 @@ import { checkAction, newHeist, step } from '../../../src/core';
 import { manhattan } from '../../../src/core/grid';
 import type { Action, Entity, GameEvent, GameState, Intent } from '../../../src/core/types';
 import { opts } from '../helpers';
-import { buildPack } from './fixtures';
+import { buildPack, enemyDef } from './fixtures';
 
 const chickens = (s: GameState): Entity[] => Object.values(s.entities).filter((e) => e.kind === 'animal');
 const scarecrow = (s: GameState): Entity | undefined => Object.values(s.entities).find((e) => e.defId === 'scarecrow');
@@ -52,9 +52,11 @@ describe('scarecrow (spawnDecoy)', () => {
     }
   });
 
-  it('planted on a guard\'s announced path cuts that path short and re-announces it', () => {
-    // guard at (3,2) patrols row 2 (x=1..5); its first move passes (2,2) or (4,2)
-    const pack = buildPack({ rows: ['#######', '#P....#', '#..g..#', '#######'] });
+  it('planted on an enemy\'s announced path cuts that path short and re-announces it', () => {
+    // a sightless, non-guard walker at (3,2) patrols row 2 (x=1..5): no stare, no spotting —
+    // only the path cut is under test. Its first move passes (2,2) or (4,2).
+    const walker = enemyDef('testWalker', { tags: ['staff'], sightRange: 0 });
+    const pack = buildPack({ rows: ['#######', '#P....#', '#..w..#', '#######'], legend: { w: { tile: 'floor', spawn: 'testWalker' } }, enemies: [walker] });
     // pick the first seed whose guard walks west, so its first step (2,2) is within scarecrow range
     const seed = Array.from({ length: 50 }, (_, i) => i).find((i) => {
       const g = guard(newHeist(pack, opts(i, loadout)));
@@ -117,7 +119,9 @@ describe('rule #1: animals + decoy (both orders)', () => {
   });
 
   it('interaction with rule #2: lured chickens still cluck and draw the guard', () => {
-    const pack = buildPack({ rows: GUARDED });
+    // a sightless guard, so only rules #1 and #2 act (no scarecrow stare, no spotting)
+    const ear = enemyDef('testEar', { sightRange: 0 });
+    const pack = buildPack({ rows: GUARDED.map((r) => r.replace('g', 'e')), legend: { e: { tile: 'floor', spawn: 'testEar' } }, enemies: [ear] });
     let s = step(newHeist(pack, opts(1, loadout)), plant(3, 1), pack).state;
     s = step(s, { kind: 'endTurn' }, pack).state;
     const r = step(s, release(3, 2), pack);

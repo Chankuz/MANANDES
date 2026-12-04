@@ -28,10 +28,10 @@ export function blocksSight(state: GameState, pack: ContentPack, p: Vec2): boole
   );
 }
 
-/** Tiles the enemy can see right now, row-major. [] for unknown ids, non-enemies or sightRange 0. */
+/** Tiles the enemy can see right now, row-major. [] for unknown ids, non-enemies, stunned/knocked-out enemies or sightRange 0. */
 export function sightTiles(state: GameState, pack: ContentPack, enemyId: string): Vec2[] {
   const e = state.entities[enemyId];
-  if (!e || e.kind !== 'enemy' || e.statuses.some((st) => st.kind === 'knockedOut')) return [];
+  if (!e || e.kind !== 'enemy' || e.statuses.some((st) => st.kind === 'knockedOut' || st.kind === 'stunned')) return [];
   const range = pack.enemies.find((d) => d.id === e.defId)?.sightRange ?? 0;
   const f = DIR_VEC[e.facing];
   const side = { x: -f.y, y: f.x };

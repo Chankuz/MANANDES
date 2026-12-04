@@ -53,7 +53,7 @@ describe('rule #5 dogsChaseChickens (everyTurn)', () => {
     expect(fired(r1.events, 'noiseDrawsGuards')).toHaveLength(1);
     const { state, events } = step(r1.state, { kind: 'endTurn' }, pack);
     expect(fired(events, 'dogsChaseChickens')).toHaveLength(1);
-    expect(byDef(state, 'mallGuard')!.awareness).toBe('suspicious');
+    expect(['suspicious', 'alert']).toContain(byDef(state, 'mallGuard')!.awareness); // alert if it also spotted the player
     expect(lureOf(byDef(state, 'policeDog')!)).toBeDefined();
   });
 });
