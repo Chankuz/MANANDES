@@ -11,5 +11,18 @@
     "tier": 0,
     "iconKey": "icon-chickens",
     "spriteKey": "animal-chicken"
+  },
+  {
+    "id": "scarecrow",
+    "nameKey": "names.scarecrow",
+    "descKey": "ui.toolScarecrowDesc",
+    "tags": ["decoy", "scarecrow"],
+    "effect": "spawnDecoy",
+    "uses": 2,
+    "range": 2,
+    "params": { "turns": 3 },
+    "tier": 0,
+    "iconKey": "icon-scarecrow",
+    "spriteKey": "decoy-scarecrow"
   }
 ]
