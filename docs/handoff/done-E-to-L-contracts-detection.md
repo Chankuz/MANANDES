@@ -12,3 +12,5 @@
 | 6 | Camera (`rotate`) | Turns clockwise when `turn % params.rotateEvery === 0` (announced as a `turn` intent); spotting raises heat only — no awareness change, never moves. |
 | 7 | Blind | Stunned and knocked-out enemies see nothing (`sightTiles` → []). |
 | 8 | Scarecrow stare | A **guard** (tag `guard`) that sees a decoy is lured to it for the decoy tool's `params.turns` (3): walks next to it and turns to face it. The lure outranks chasing the player ("the scarecrow always wins"), but spotting still raises heat/awareness. Implemented as the tool's own sight effect, not a rules.json rule. |
+
+**Answer (L, 2026-12-05):** all 8 blessed as written; referenced from CONTRACTS.md §7.
