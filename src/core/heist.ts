@@ -1,4 +1,5 @@
 /** newHeist: build the starting GameState for a heist. Pure and deterministic per seed. */
+import { applyCountermeasures } from './countermeasures';
 import { initEnemies, planIntents } from './enemies';
 import { parseRoom } from './grid';
 import { createRng, pick } from './rng';
@@ -129,6 +130,7 @@ export function newHeist(pack: ContentPack, opts: HeistOptions): GameState {
     stats: { ...emptyStats(), lootAvailable },
   };
 
+  applyCountermeasures(state, pack, rng, nextId);
   initEnemies(state, pack, rng);
   state.rngState = rng.state();
   planIntents(state, pack, []);

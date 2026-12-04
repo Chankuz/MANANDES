@@ -15,8 +15,12 @@
  */
 import { runAnimalPhase } from './animals';
 import { fireRules } from '../rules/engine';
-import { newCtx } from './ctx';
+import { MOTION_SENSOR } from './countermeasures';
+import { newCtx, type StepCtx } from './ctx';
 import { checkSight } from './detection';
+import { raiseHeat } from './heat';
+import { emitNoises } from './noise';
+import { recordRouteChoice } from './route';
 import { planIntents, runEnemyPhase, syncIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos, tileAt } from './grid';
 import { districtOf, stepsPerTurn } from './heist';
@@ -138,6 +142,16 @@ export function legalActions(state: GameState, pack: ContentPack): Action[] {
   return actions;
 }
 
+/** Motion sensors (countermeasure): stepping on one makes a noise there and raises heat. */
+const SENSOR_NOISE_RADIUS = 4;
+const SENSOR_HEAT = 10;
+function stepOnSensor(ctx: StepCtx, p: Vec2): void {
+  if (!ctx.s.tileEffects.some((t) => t.sourceId === MOTION_SENSOR && samePos(t.pos, p))) return;
+  const ping: Entity = { id: `${MOTION_SENSOR}:${p.x},${p.y}`, kind: 'object', defId: MOTION_SENSOR, pos: { ...p }, facing: 'S', tags: ['noise'], statuses: [] };
+  raiseHeat(ctx.s, SENSOR_HEAT, ctx.events);
+  emitNoises(ctx, [{ entity: ping, radius: SENSOR_NOISE_RADIUS }]);
+}
+
 /** Take one loot pile: adds to carried value and stats, removes the entity. */
 function takeLoot(s: GameState, loot: Entity, events: GameEvent[]): void {
   const value = loot.value ?? 0;
@@ -167,6 +181,8 @@ export function step(state: GameState, action: Action, pack: ContentPack): StepR
         for (const e of Object.values(s.entities)) {
           if (e.kind === 'loot' && samePos(e.pos, to)) takeLoot(s, e, events);
         }
+        stepOnSensor(ctx, to);
+        recordRouteChoice(s, to);
         checkSight(ctx); // walking through a cone gets you seen
       }
       s.player.movesLeft -= action.path.length;

@@ -7,6 +7,7 @@
  */
 import { loseHeart } from '../combat/catch';
 import type { StepCtx } from '../core/ctx';
+import { enemyDefOf } from '../core/defs';
 import { DIR_VEC, addVec, isWalkable } from '../core/grid';
 import { raiseHeat } from '../core/heat';
 import { findPath } from '../core/pathing';
@@ -15,7 +16,7 @@ import { entitiesAt, isKnockedOut } from '../core/world';
 import { subjectOf } from './match';
 
 function enemySpeed(ctx: StepCtx, e: Entity): number {
-  return ctx.pack.enemies.find((d) => d.id === e.defId)?.speed ?? 0;
+  return enemyDefOf(ctx.s, ctx.pack, e.defId)?.speed ?? 0;
 }
 
 function addStatus(ctx: StepCtx, who: Entity, status: Status): void {

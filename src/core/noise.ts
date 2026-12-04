@@ -5,6 +5,7 @@
  */
 import { fireRules, type RulePair } from '../rules/engine';
 import type { StepCtx } from './ctx';
+import { enemyDefOf } from './defs';
 import { manhattan } from './grid';
 import type { Entity } from './types';
 
@@ -16,7 +17,7 @@ export interface NoiseSource {
 function hears(ctx: StepCtx, listener: Entity, src: NoiseSource): boolean {
   const d = manhattan(listener.pos, src.entity.pos);
   if (listener.kind !== 'enemy') return d <= src.radius;
-  const hearing = ctx.pack.enemies.find((e) => e.id === listener.defId)?.hearingRange ?? 0;
+  const hearing = enemyDefOf(ctx.s, ctx.pack, listener.defId)?.hearingRange ?? 0;
   return d <= Math.min(src.radius, hearing);
 }
 

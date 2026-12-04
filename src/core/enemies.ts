@@ -13,6 +13,7 @@
  */
 import { catchPlayer } from '../combat/catch';
 import type { StepCtx } from './ctx';
+import { enemyDefOf } from './defs';
 import { checkSight } from './detection';
 import { raiseHeat } from './heat';
 import { DIR_VEC, addVec, dirBetween, samePos, tileAt } from './grid';
@@ -23,8 +24,8 @@ import { DIRS, type ContentPack, type Dir, type EnemyDef, type Entity, type Game
 import { enterTile } from './terrain';
 import { enemiesOf, hasStatus, isKnockedOut, playerEntity } from './world';
 
-function enemyDef(pack: ContentPack, e: Entity): EnemyDef {
-  const def = pack.enemies.find((d) => d.id === e.defId);
+function enemyDef(state: GameState, pack: ContentPack, e: Entity): EnemyDef {
+  const def = enemyDefOf(state, pack, e.defId);
   if (!def) throw new Error(`unknown enemy def '${e.defId}' for '${e.id}'`);
   return def;
 }
@@ -62,7 +63,7 @@ function patrolRoute(state: GameState, start: Vec2, rng: Rng): { route: Vec2[]; 
 /** Called once by newHeist after entities are spawned. Draws from `rng` in entity order. */
 export function initEnemies(state: GameState, pack: ContentPack, rng: Rng): void {
   for (const e of enemiesOf(state)) {
-    if (enemyDef(pack, e).behaviour !== 'patrol') continue;
+    if (enemyDef(state, pack, e).behaviour !== 'patrol') continue;
     const { route, index } = patrolRoute(state, e.pos, rng);
     e.patrol = route;
     e.patrolIndex = index;
@@ -142,7 +143,7 @@ function planIntent(state: GameState, pack: ContentPack, e: Entity, def: EnemyDe
 /** Set every enemy's intent for the coming player turn, emitting one 'intentChanged' per enemy. */
 export function planIntents(state: GameState, pack: ContentPack, events: GameEvent[]): void {
   for (const e of enemiesOf(state)) {
-    e.intent = planIntent(state, pack, e, enemyDef(pack, e), events);
+    e.intent = planIntent(state, pack, e, enemyDef(state, pack, e), events);
     events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(e.intent) });
   }
 }
@@ -152,7 +153,7 @@ export function syncIntents(ctx: StepCtx): void {
   for (const id of ctx.replan) {
     const e = ctx.s.entities[id];
     if (!e || e.kind !== 'enemy') continue;
-    e.intent = planIntent(ctx.s, ctx.pack, e, enemyDef(ctx.pack, e), ctx.events);
+    e.intent = planIntent(ctx.s, ctx.pack, e, enemyDef(ctx.s, ctx.pack, e), ctx.events);
     ctx.events.push({ kind: 'intentChanged', entityId: e.id, intent: structuredClone(e.intent) });
   }
   ctx.replan.clear();
@@ -208,7 +209,7 @@ export function runEnemyPhase(ctx: StepCtx): void {
         events.push({ kind: 'turned', entityId: e.id, facing: intent.facing });
         break;
       case 'alarm':
-        raiseHeat(state, enemyDef(ctx.pack, e).heatOnSpot, events);
+        raiseHeat(state, enemyDef(state, ctx.pack, e).heatOnSpot, events);
         break;
       case 'wait':
       case 'stamp':
