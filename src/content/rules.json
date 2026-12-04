@@ -10,5 +10,27 @@
     },
     "then": [{ "kind": "investigate", "who": "target", "at": "source" }],
     "priority": 10
+  },
+  {
+    "id": "decoyDrawsAnimals",
+    "description": "Core rule #1: a decoy is placed -> animals already in the room run to it for 3 turns.",
+    "trigger": "onPlace",
+    "when": {
+      "source": { "any": ["decoy"] },
+      "target": { "any": ["animal"] }
+    },
+    "then": [{ "kind": "lure", "who": "target", "toward": "source", "turns": 3 }],
+    "priority": 10
+  },
+  {
+    "id": "animalsFindDecoy",
+    "description": "Core rule #1, other order: animals are released while a decoy stands -> they run to it for 3 turns.",
+    "trigger": "onPlace",
+    "when": {
+      "source": { "any": ["animal"] },
+      "target": { "any": ["decoy"] }
+    },
+    "then": [{ "kind": "lure", "who": "source", "toward": "target", "turns": 3 }],
+    "priority": 10
   }
 ]
