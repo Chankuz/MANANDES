@@ -7,7 +7,8 @@
     <style>
       html, body { margin: 0; height: 100%; background: #0b0b1a; overflow: hidden; }
       #game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-      canvas { image-rendering: pixelated; }
+      /* Canvas is shown at an integer multiple of 640×360 (see src/main.ts); never let flex shrink it. */
+      canvas { image-rendering: pixelated; flex: none; display: block; }
     </style>
   </head>
   <body>
