@@ -12,7 +12,8 @@
  *     plus persona aliases: stealth → 'sneaky', animalUse → 'chaotic', loudGreedy → 'greedy'
  *   - 'cm:<countermeasureId>' for each countermeasure deployed this heist
  *   - 'firstHeist' on the campaign's first heist
- * Bank letters use: 'paidOff' (debt ≤ 0), 'debtDown' / 'noPayment', 'bigPayment' (≥ BIG_PAYMENT_SHARE of the debt).
+ * Bank letters (see `bankLetterTags`, most important first): 'debtCleared', 'debtHalf', 'paymentReceived',
+ *   'countermeasureAdded', 'debtUpdate'; the untagged letter (the foreclosure intro) is the fallback.
  * Pure TypeScript: no Phaser, no DOM, randomness only via the seeded Rng.
  */
 import {
@@ -27,12 +28,11 @@ import {
   type SaveFile,
   type TextLine,
 } from '../core/types';
+import { STARTING_FARM_DEBT } from '../save';
 import { foldHeist, profileFeatures } from './profile';
 
 /** A profile feature at or above this score becomes a tag. */
 export const FEATURE_TAG_THRESHOLD = 0.5;
-/** A payment of at least this share of the debt before counts as 'bigPayment'. */
-export const BIG_PAYMENT_SHARE = 0.25;
 
 const PERSONA_ALIASES: Partial<Record<ProfileFeature, string>> = {
   stealth: 'sneaky',
@@ -136,19 +136,45 @@ export function pickBark(pack: ContentPack, tags: Iterable<string>, rng: Rng): s
   return pickLine(pack.text.barks ?? [], tags, rng)?.key ?? null;
 }
 
-/** Tags for the bank's letter after a heist. */
-export function bankLetterTags(debtBefore: number, debtAfter: number): string[] {
+export interface BankLetterOptions {
+  /** campaign starting debt, for 'debtHalf' (default STARTING_FARM_DEBT) */
+  startingDebt?: number;
+  /** the city deployed a countermeasure the player has not met before (decided by the caller) */
+  countermeasureAdded?: boolean;
+}
+
+/**
+ * Bank-letter tags that apply to this debt change, most important first:
+ * 'debtCleared' (debt reached 0), 'debtHalf' (crossed below half the starting debt this heist),
+ * 'paymentReceived' (debt went down), 'countermeasureAdded' (opt-in), 'debtUpdate' (no payment).
+ */
+export function bankLetterTags(debtBefore: number, debtAfter: number, opts: BankLetterOptions = {}): string[] {
+  const half = (opts.startingDebt ?? STARTING_FARM_DEBT) / 2;
   const tags: string[] = [];
-  if (debtAfter <= 0) tags.push('paidOff');
-  if (debtAfter < debtBefore) tags.push('debtDown');
-  else tags.push('noPayment');
-  if (debtBefore > 0 && debtBefore - debtAfter >= BIG_PAYMENT_SHARE * debtBefore) tags.push('bigPayment');
+  if (debtAfter <= 0 && debtBefore > 0) tags.push('debtCleared');
+  if (debtAfter < half && debtBefore >= half) tags.push('debtHalf');
+  if (debtAfter < debtBefore) tags.push('paymentReceived');
+  if (opts.countermeasureAdded) tags.push('countermeasureAdded');
+  if (debtAfter >= debtBefore) tags.push('debtUpdate');
   return tags;
 }
 
-/** The bank letter key for a debt change: best tagged match, else generic, else any letter, else ''. */
-export function bankLetterFor(debtBefore: number, debtAfter: number, pack: ContentPack, rng?: Rng): string {
+/**
+ * The bank letter key for a debt change: the letter for the most important tag that has one
+ * (random among equals), else the generic letter, else any letter, else ''.
+ */
+export function bankLetterFor(
+  debtBefore: number,
+  debtAfter: number,
+  pack: ContentPack,
+  rng?: Rng,
+  opts: BankLetterOptions = {},
+): string {
   const letters = pack.text.bankLetters ?? [];
-  const line = pickLine(letters, bankLetterTags(debtBefore, debtAfter), rng) ?? letters[0] ?? null;
-  return line?.key ?? '';
+  for (const tag of bankLetterTags(debtBefore, debtAfter, opts)) {
+    const tagged = letters.filter((l) => whenOf(l).includes(tag));
+    const line = pickLine(tagged, [tag], rng);
+    if (line) return line.key;
+  }
+  return (pickLine(letters, [], rng) ?? letters[0])?.key ?? '';
 }

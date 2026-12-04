@@ -21,5 +21,5 @@ export {
   heistTags,
   pickLine,
   FEATURE_TAG_THRESHOLD,
-  BIG_PAYMENT_SHARE,
+  type BankLetterOptions,
 } from './dossier';

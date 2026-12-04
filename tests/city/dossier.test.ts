@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { COUNTERMEASURE_IDS, type ContentPack, type HeistResult, type TextLine } from '../../src/core/types';
 import { createRng } from '../../src/core';
 import { loadContentPack } from '../../src/content';
-import { defaultSave } from '../../src/save';
-import { bankLetterFor, buildDossierEntry, heistTags, pickBark, pickLine, sampleProfile } from '../../src/city';
+import { STARTING_FARM_DEBT, defaultSave } from '../../src/save';
+import { bankLetterFor, bankLetterTags, buildDossierEntry, foldHeist, heistTags, pickBark, pickLine, sampleProfile } from '../../src/city';
 
 const realPack = loadContentPack();
 
@@ -134,28 +134,58 @@ describe('pickBark', () => {
     expect(pickBark(pack, ['caught'], createRng(1))).toBe('barks.caught');
     expect(pickBark(pack, ['rakeFail'], createRng(1))).toBe('barks.any');
     expect(pickBark(withText({ barks: [line('barks.caught', ['caught'])] }), ['x'], createRng(1))).toBeNull();
-    expect(pickBark(realPack, ['caught'], createRng(1))).toBe('barks.caughtOnce');
+      });
+});
+
+describe('bankLetterFor (real K-08 pool)', () => {
+  const key = (before: number, after: number, opts = {}) => bankLetterFor(before, after, realPack, createRng(1), opts);
+
+  it('picks the most important debt event', () => {
+    expect(key(1000, 0, { startingDebt: 5000 })).toBe('bankLetters.debtCleared');
+    expect(key(3000, 2000, { startingDebt: 5000 })).toBe('bankLetters.debtHalf');
+    expect(key(5000, 4000, { startingDebt: 5000 })).toBe('bankLetters.paymentReceived');
+    expect(key(5000, 5000, { countermeasureAdded: true })).toBe('bankLetters.securityNotice');
+    expect(key(5000, 5000)).toBe('bankLetters.debtUpdate');
+  });
+
+  it('tags: half is crossed only once; startingDebt defaults to STARTING_FARM_DEBT', () => {
+    expect(bankLetterTags(2000, 1500, { startingDebt: 5000 })).toEqual(['paymentReceived']);
+    expect(bankLetterTags(STARTING_FARM_DEBT, STARTING_FARM_DEBT / 2 - 1)).toContain('debtHalf');
+  });
+
+  it('falls back to the untagged letter, then any letter, then empty', () => {
+    const generic = withText({ bankLetters: [line('bankLetters.intro'), line('bankLetters.x', ['nope'])] });
+    expect(bankLetterFor(5000, 4000, generic, createRng(1))).toBe('bankLetters.intro');
+    expect(bankLetterFor(5000, 4000, withText({ bankLetters: [line('bankLetters.x', ['nope'])] }))).toBe('bankLetters.x');
+    expect(bankLetterFor(5000, 4000, withText({}))).toBe('');
   });
 });
 
-describe('bankLetterFor', () => {
-  const pack = withText({
-    bankLetters: [
-      line('bankLetters.generic'),
-      line('bankLetters.paid', ['paidOff']),
-      line('bankLetters.nothing', ['noPayment']),
-      line('bankLetters.big', ['debtDown', 'bigPayment']),
-    ],
+describe('real K-08 pools', () => {
+  it('headline matches the heist (outcome / habit / countermeasure tags)', () => {
+    const save = { ...defaultSave(1), profile: sampleProfile('chaotic') };
+    for (let seed = 1; seed <= 50; seed++) {
+      const entry = buildDossierEntry(save, result('caught'), ['animalSpeakers', 'extraRiot'], realPack, createRng(seed));
+      const tags = heistTags(foldHeist(save.profile, result('caught')), result('caught'), ['animalSpeakers', 'extraRiot']);
+      const headline = realPack.text.headlines.find((l) => l.key === entry.headlineKey)!;
+      expect(headline.when?.length).toBeGreaterThan(0);
+      for (const t of headline.when!) expect(tags).toContain(t);
+    }
   });
 
-  it('picks by debt change', () => {
-    expect(bankLetterFor(1000, 0, pack, createRng(1))).toBe('bankLetters.big');
-    expect(bankLetterFor(1000, 1000, pack, createRng(1))).toBe('bankLetters.nothing');
-    expect(bankLetterFor(1000, 900, pack, createRng(1))).toBe('bankLetters.generic');
+  it('dossier: one cm:-tagged line per countermeasure + one generic note', () => {
+    const entry = buildDossierEntry(defaultSave(1), result(), ['fastCameras', 'routeGuards'], realPack, createRng(4));
+    const byKey = new Map(realPack.text.dossier.map((l) => [l.key, l]));
+    expect(entry.lineKeys).toHaveLength(3);
+    expect(byKey.get(entry.lineKeys[0]!)?.when).toEqual(['cm:fastCameras']);
+    expect(byKey.get(entry.lineKeys[1]!)?.when).toEqual(['cm:routeGuards']);
+    expect(byKey.get(entry.lineKeys[2]!)?.when ?? []).toEqual([]);
   });
 
-  it('falls back to any letter in the real pack and is deterministic', () => {
-    expect(bankLetterFor(5000, 4000, realPack, createRng(2))).toBe(bankLetterFor(5000, 4000, realPack, createRng(2)));
-    expect(bankLetterFor(5000, 4000, realPack)).not.toBe('');
+  it('barks for every K-08 event tag', () => {
+    for (const tag of ['heistStart', 'spotted', 'caught', 'lootTaken', 'greedy', 'toolUsed:chickens', 'takedown', 'rakeFail', 'lowHeart', 'escaped', 'lost']) {
+      const k = pickBark(realPack, [tag], createRng(1));
+      expect(realPack.text.barks.find((l) => l.key === k)?.when).toContain(tag);
+    }
   });
 });
