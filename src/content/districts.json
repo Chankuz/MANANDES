@@ -29,8 +29,8 @@
       "max": 150
     },
     "greedThresholds": [
-      300,
-      600
+      1200,
+      2400
     ],
     "vaultValue": 750
   }
