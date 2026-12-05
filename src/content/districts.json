@@ -22,6 +22,7 @@
         "weight": 1
       }
     ],
+    "bossId": "auditor",
     "paletteKey": "district1",
     "escapeTurns": 7,
     "lootValue": {
@@ -29,8 +30,8 @@
       "max": 150
     },
     "greedThresholds": [
-      300,
-      600
+      1200,
+      2400
     ],
     "vaultValue": 750
   }

@@ -45,7 +45,13 @@
     { "key": "ui.summaryLetter", "text": "The bank sent a letter:" },
     { "key": "ui.summaryNext", "text": "SPACE  next heist" },
     { "key": "ui.summaryTitle", "text": "T  title" },
-    { "key": "ui.campaignWon", "text": "The farm is yours again! The bank has nothing left to foreclose but its own pride." }
+    { "key": "ui.campaignWon", "text": "The farm is yours again! The bank has nothing left to foreclose but its own pride." },
+    { "key": "ui.hudFloor", "text": "FLOOR {floor}/{floors} · ROOM {room}/{rooms}" },
+    { "key": "ui.roomEntered", "text": "Floor {floor}, room {room}. Wipe your boots." },
+    { "key": "ui.vaultPrompt", "text": "V  open the vault" },
+    { "key": "ui.vaultOpened", "text": "The vault is open! Grab it and run before they lock up." },
+    { "key": "ui.escapeCountdown", "text": "ESCAPE IN {n}" },
+    { "key": "ui.reinforcements", "text": "More guards at the entrance! Somebody called it in." }
   ],
   "names": [
     { "key": "names.districtBranch", "text": "Market Street Branch" },
@@ -57,6 +63,7 @@
     { "key": "names.riotCop", "text": "Riot Cop" },
     { "key": "names.cleanerBot", "text": "Cleaner Bot" },
     { "key": "names.laserGate", "text": "Laser Gate" },
+    { "key": "names.auditor", "text": "The Auditor" },
     { "key": "names.chickens", "text": "Chickens" },
     { "key": "names.scarecrow", "text": "Scarecrow" },
     { "key": "names.beehive", "text": "Beehive" },
@@ -172,7 +179,10 @@
     { "key": "barks.escaped3", "text": "Barn one, bank nothing.", "when": ["escaped"] },
     { "key": "barks.lost1", "text": "Tomorrow's another field.", "when": ["lost"] },
     { "key": "barks.lost2", "text": "The bank won the round. Rounds aren't the season.", "when": ["lost"] },
-    { "key": "barks.lost3", "text": "Should've brought more chickens.", "when": ["lost"] }
+    { "key": "barks.lost3", "text": "Should've brought more chickens.", "when": ["lost"] },
+    { "key": "barks.auditorIntro", "text": "Your account has been flagged for review. Please hold still.", "when": ["boss"] },
+    { "key": "barks.auditorStamp", "text": "DENIED. And that tile. And that one.", "when": ["stamped"] },
+    { "key": "barks.auditorDown", "text": "This... will be noted... in triplicate.", "when": ["auditorDown"] }
   ],
   "bankLetters": [
     { "key": "bankLetters.foreclosure", "text": "Dear Valued Customer, your farm now belongs to us. Kind regards, The Bank." },
