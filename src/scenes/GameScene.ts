@@ -40,6 +40,7 @@ const CAUGHT_PAUSE_MS = 280;
 /** Pause on 'spotted' and on a camera turn so the change reads before play continues. */
 const SPOTTED_PAUSE_MS = 220;
 const TURNED_PAUSE_MS = 120;
+const ROOM_FADE_MS = 160;
 const FLOAT_MS = 800;
 
 const KEY_DIRS: Record<string, Dir> = { KeyW: 'N', KeyD: 'E', KeyS: 'S', KeyA: 'W' };
@@ -77,6 +78,8 @@ export class GameScene extends Phaser.Scene {
   private readonly glyphs = new Map<string, Phaser.GameObjects.Text>();
   /** Tile effects as drawn; follows tileEffectAdded/Removed during playback, snaps to state after. */
   private shownEffects: TileEffect[] = [];
+  /** floor/room whose grid is drawn; a change (room cleared) redraws the grid */
+  private drawnRoom = '';
   private hoverTile: Vec2 | null = null;
   private hoverPath: Vec2[] | null = null;
   /** Loadout slot armed for targeting, or null when clicks move. */
@@ -131,6 +134,16 @@ export class GameScene extends Phaser.Scene {
       const { save } = this.campaign;
       hook.save = () => save;
     }
+    if (import.meta.env.DEV) {
+      // dev-only: change one tile (e.g. put a vault next to the farmer to try openVault)
+      hook.debugSetTile = (x, y, tile) => {
+        const s = structuredClone(this.state);
+        s.grid.tiles[y * s.grid.width + x] = tile;
+        this.state = s;
+        this.drawRoom();
+        this.finishAnimation();
+      };
+    }
 
     this.startHeist(this.campaign?.prepared.seed ?? urlSeed() ?? Date.now() % 100_000);
   }
@@ -153,12 +166,30 @@ export class GameScene extends Phaser.Scene {
       this.campaign?.prepared.options ?? { seed, districtId: 'branch', loadout: defaultLoadout(this.pack), countermeasures: [] },
     );
     this.barks = barkRng(seed);
-    this.origin = centeredOrigin(this.state.grid, this.scale.width, this.scale.height);
-    this.gridGfx.clear();
-    drawGrid(this.gridGfx, this.state.grid, this.origin);
+    this.drawRoom();
     this.display.clear();
     this.finishAnimation();
     this.bark(['heistStart']);
+  }
+
+  /** (Re)draw the grid of the room the state is in, centred; entities follow from `display`. */
+  private drawRoom(): void {
+    this.drawnRoom = `${this.state.floor}:${this.state.room}`;
+    this.origin = centeredOrigin(this.state.grid, this.scale.width, this.scale.height);
+    this.gridGfx.clear();
+    drawGrid(this.gridGfx, this.state.grid, this.origin);
+    this.hoverTile = null;
+    this.hoverPath = null;
+  }
+
+  /** Swap to the room the state is in now: grid, entities and tile effects all from state. */
+  private enterRoom(): void {
+    this.drawRoom();
+    this.display.clear();
+    for (const e of Object.values(this.state.entities)) this.display.set(e.id, shownOf(e));
+    this.shownEffects = structuredClone(this.state.tileEffects);
+    this.drawTileEffects();
+    this.drawEntities();
   }
 
   private get isOver(): boolean {
@@ -187,6 +218,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.code === 'Escape') {
       this.selectSlot(null);
+      return;
+    }
+    if (ev.code === 'KeyV') {
+      this.act({ kind: 'openVault' });
       return;
     }
     const slot = KEY_SLOTS[ev.code];
@@ -271,6 +306,10 @@ export class GameScene extends Phaser.Scene {
     const player = this.state.entities[this.state.player.entityId];
     if (player && samePos(player.pos, tile)) return;
     if (this.tryPush(tile)) return;
+    if (this.state.grid.tiles[tile.y * width + tile.x] === 'vault') {
+      this.act({ kind: 'openVault' });
+      return;
+    }
     const path = pathTo(this.state, tile);
     if (path) this.act({ kind: 'move', path });
     else if (this.state.phase === 'player') {
@@ -386,15 +425,43 @@ export class GameScene extends Phaser.Scene {
           if (!shown) return next();
           this.tweens.add({ targets: shown.pos, x: ev.to.x, y: ev.to.y, duration: STEP_MS, onComplete: next });
           return;
-        case 'lootTaken':
-          if (shown) this.floatText(shown.pos, t(this.pack, 'ui.lootGain', { n: ev.value }));
+        case 'lootTaken': {
+          // the vault's haul has no entity: float it over the farmer
+          const at = shown?.pos ?? this.display.get(this.state.player.entityId)?.pos;
+          if (at) this.floatText(at, t(this.pack, 'ui.lootGain', { n: ev.value }));
           return next();
+        }
         case 'removed':
           this.display.delete(ev.entityId);
           return next();
         case 'spawned':
           this.display.set(ev.entity.id, shownOf(ev.entity));
+          if (ev.entity.kind === 'enemy' && this.state.escapeTurnsLeft !== null) {
+            // reinforcements: ring at the spot + toast, then a beat so it registers
+            this.pingTile(ev.entity.pos, 0xff4d6d);
+            this.hud.toast(t(this.pack, 'ui.reinforcements'));
+            this.time.delayedCall(SPOTTED_PAUSE_MS, next);
+            return;
+          }
           return next();
+        case 'roomCleared':
+          // fade, rebuild from the new room in state, fade back in, then the new room's events
+          this.cameras.main.fadeOut(ROOM_FADE_MS, 11, 11, 26);
+          this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+            if (run !== this.playback) return;
+            this.enterRoom();
+            this.hud.update(this.state);
+            this.hud.toast(t(this.pack, 'ui.roomEntered', { floor: ev.nextFloor + 1, room: ev.nextRoom + 1 }));
+            this.cameras.main.fadeIn(ROOM_FADE_MS, 11, 11, 26);
+            this.time.delayedCall(ROOM_FADE_MS, next);
+          });
+          return;
+        case 'vaultOpened':
+          this.cameras.main.flash(260, 208, 0, 0);
+          this.cameras.main.shake(260, 0.008);
+          this.hud.toast(t(this.pack, 'ui.vaultOpened'));
+          this.time.delayedCall(CAUGHT_PAUSE_MS, next);
+          return;
         case 'turned':
           if (!shown) return next();
           shown.facing = ev.facing;
@@ -440,6 +507,7 @@ export class GameScene extends Phaser.Scene {
 
   private finishAnimation(): void {
     this.animating = false;
+    if (this.drawnRoom !== `${this.state.floor}:${this.state.room}`) this.drawRoom();
     this.display.clear();
     for (const e of Object.values(this.state.entities)) this.display.set(e.id, shownOf(e));
     this.shownEffects = structuredClone(this.state.tileEffects);
@@ -449,11 +517,20 @@ export class GameScene extends Phaser.Scene {
     }
     this.refreshHoverPath();
     this.hud.update(this.state);
+    const canOpenVault = checkAction(this.state, { kind: 'openVault' }, this.pack) === null;
+    this.hud.setPrompt(canOpenVault ? t(this.pack, 'ui.vaultPrompt') : null);
     this.updateToolBar();
     this.drawOverlay();
     this.drawEntities();
     const result = heistResult(this.state);
     if (result) this.endPanel.show(result, this.state.turn, this.campaign ? 'ui.endContinue' : 'ui.endRetry');
+  }
+
+  /** Expanding ring on a tile (reinforcements arriving). */
+  private pingTile(tile: Vec2, color: number): void {
+    const c = tileCenter(tile, this.origin);
+    const ring = this.add.rectangle(Math.round(c.x), Math.round(c.y), 16, 16).setStrokeStyle(1, color).setDepth(5);
+    this.tweens.add({ targets: ring, scale: 2, alpha: 0, duration: 500, onComplete: () => ring.destroy() });
   }
 
   /** Small number that rises and fades from a tile, e.g. loot value on pickup. */

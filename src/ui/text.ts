@@ -6,6 +6,13 @@ import type { ContentPack, TextPool } from '../core/types';
  * entry once the Content agent adds it.
  */
 const PENDING_UI_TEXT: Record<string, string> = {
+  // C-10 rooms, vault, escape
+  'ui.hudFloor': 'FLOOR {floor}/{floors} · ROOM {room}/{rooms}',
+  'ui.roomEntered': 'Floor {floor}, room {room}',
+  'ui.vaultPrompt': 'V  open the vault',
+  'ui.vaultOpened': 'The vault is open! Now get out before they lock it down.',
+  'ui.escapeCountdown': 'ESCAPE IN {n}',
+  'ui.reinforcements': 'Reinforcements at the entrance!',
   // C-06 campaign screens
   'ui.gameTitle': 'BARN TO BANK',
   'ui.titleTagline': 'They took the farm. You take the bank.',
