@@ -18,9 +18,13 @@ export function packWithRooms(...rows: string[][]): ContentPack {
   return validateContentPack({ ...basePack(), rooms, districts: singleRoomDistricts() });
 }
 
-/** Layout tests are single-room heists: the one room is both the start and the final room. */
+/**
+ * Layout tests are single-room heists: the one room is both the start and the final room. They test
+ * other mechanics, so the district boss is removed (otherwise it would spawn in every fixture room);
+ * the boss has its own suite (boss.test.ts) with its own packs.
+ */
 export function singleRoomDistricts() {
-  return basePack().districts.map((d) => ({ ...d, floors: 1, roomsPerFloor: { min: 1, max: 1 } }));
+  return basePack().districts.map(({ bossId: _boss, ...d }) => ({ ...d, floors: 1, roomsPerFloor: { min: 1, max: 1 } }));
 }
 
 /**

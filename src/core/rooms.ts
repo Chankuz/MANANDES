@@ -14,10 +14,12 @@ import type { ContentPack, Entity, GameEvent, GameState, Rng, Vec2 } from './typ
 
 /**
  * The district boss (DistrictDef.bossId) guards the final room of the plan: it appears on the free
- * floor tile nearest the vault (else the exit) that is at least 4 tiles from the player.
+ * floor tile nearest the vault (else the exit) that is at least 4 tiles from the player — unless the
+ * room template already placed it (e.g. legend 'A'): there is only ever one boss.
  */
 function spawnBoss(state: GameState, pack: ContentPack, bossId: string | undefined, nextId: (base: string) => string): void {
   if (!bossId || !isFinalRoom(heistPlan(pack, state.districtId, state.seed), state.floor, state.room)) return;
+  if (Object.values(state.entities).some((e) => e.defId === bossId)) return;
   const def = pack.enemies.find((e) => e.id === bossId);
   if (!def) throw new Error(`district ${state.districtId}: unknown boss '${bossId}'`);
   const { grid } = state;

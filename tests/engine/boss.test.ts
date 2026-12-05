@@ -28,7 +28,8 @@ function bossPack(
     ...base,
     enemies: [...base.enemies, auditor, ...enemies],
     rooms: [{ id: 'bossRoom', rows, legend: { A: { tile: 'floor', spawn: 'testAuditor' }, ...legend }, floors: [0], districts: ['branch'], tags: ['start', 'vault'] }],
-    districts: base.districts.map((d) => ({ ...d, floors: 1, roomsPerFloor: { min: 1, max: 1 }, ...(bossId ? { bossId: 'testAuditor' } : {}) })),
+    // the real district has bossId 'auditor' (K-13): replace it with the fixture, or drop it
+    districts: base.districts.map(({ bossId: _real, ...d }) => ({ ...d, floors: 1, roomsPerFloor: { min: 1, max: 1 }, ...(bossId ? { bossId: 'testAuditor' } : {}) })),
   });
 }
 
@@ -197,6 +198,24 @@ describe('The Auditor: soak', () => {
         return s;
       };
       expect(run()).toEqual(run());
+    }
+  });
+});
+
+describe('[E-13b] real content (K-13): one Auditor per heist', () => {
+  it("vault rooms that place 'A' themselves plus district.bossId still give exactly one Auditor", () => {
+    const base = basePack();
+    const vaultRooms = base.rooms.filter((r) => r.tags?.includes('vault'));
+    expect(vaultRooms.length).toBeGreaterThan(0);
+    for (const room of vaultRooms) {
+      const pack = validateContentPack({
+        ...base,
+        rooms: [{ ...room, floors: [0], tags: ['start', 'vault'] }],
+        districts: base.districts.map((d) => ({ ...d, floors: 1, roomsPerFloor: { min: 1, max: 1 } })),
+      });
+      expect(pack.districts.find((d) => d.id === 'branch')!.bossId).toBe('auditor');
+      const s = newHeist(pack, opts(1));
+      expect(Object.values(s.entities).filter((e) => e.defId === 'auditor'), room.id).toHaveLength(1);
     }
   });
 });
