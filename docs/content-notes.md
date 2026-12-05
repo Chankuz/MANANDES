@@ -28,6 +28,9 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `kennelOffice` (room, normal, floors 1–2, 17×9) — police dog (`d`) in a side office, guard in the main room. Chickens (rule #5).
 - `atrium` (room, normal, floors 1–2, 19×11) — open hall with pillar pairs, patrol drone (`o`) + guard. Bees are useless; hay bales/pillars for cover.
 - `checkpoint` (room, normal, floors 1–2, 17×9) — dividing wall with a laser gate (`L`) as the short cut; the long way round passes a riot cop (`r`). Timing vs mud.
+- `mainVault` (room, vault, floor 2, 19×11) — vault chamber top-right with one gap; a riot cop patrols the row under the gap; camera on the left. P is 22 steps from the vault, the exit is 3 steps from it.
+- `vaultCorridor` (room, vault, floor 2, 21×9) — laser gate (`L`) is the short cut through the dividing wall, the long way loops below; a riot cop patrols the row in front of the vault chamber. The exit is 1 step from the vault.
+- `branch.enemyPool` (escape reinforcements) — mallGuard 3, policeDog 1, riotCop 1. Only enemies that can chase: cameras, clerks, lasers and cleaners would just stand at the entry.
 - `routeGuards` (countermeasure, routeRepeat) — +1 mallGuard placed on the player's favourite route.
 - `motionSensors` (countermeasure, stealth) — +2 sensors; sneaking past sight cones stops being free.
 - `animalSpeakers` (countermeasure) — answers heavy animal use: animals are ignored.
@@ -53,3 +56,4 @@ Counts: headlines 31, dossier 24, barks 42, bankLetters 6. A line with no `when`
 - `dossier` — `cm:<countermeasureId>` (3 per countermeasure, including its `dossierLineKey`); no `when` = generic suspect notes.
 - `barks` — `heistStart`, `spotted`, `caught`, `lootTaken`, `greedy`, `toolUsed:<toolId>` (all 7 tools), `takedown`, `rakeFail`, `lowHeart`, `escaped`, `lost`.
 - `bankLetters` — `foreclosure` letter has no tag (the intro); `debtUpdate` (`{debt}`), `paymentReceived` (`{paid}`), `debtHalf`, `countermeasureAdded`, `debtCleared`. Placeholders use `{name}`, filled by `t(pack, key, vars)`.
+- Vault room rule: the exit must be ≤ ~4 steps from the vault. With the vault's 750 carried, greed leaves 1 step/turn, and the countdown is 7 turns (`tests/engine/heist.test.ts` enforces that every seed escapes once enemies are removed). Put the danger on the way in, not on the way out.
