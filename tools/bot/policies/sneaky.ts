@@ -3,7 +3,7 @@
  * from behind; drops a hay bale (or a scarecrow) when a path or cone reaches it. Seeded tie-breaks.
  *
  * If no safe route exists for 2 turns in a row it relaxes to avoiding only announced paths, so it
- * doesn't stand still forever.
+ * doesn't stand still forever. Clearing a room counts as progress. Never opens the vault.
  */
 import { DIR_VEC } from '../../../src/core';
 import { DIRS, type Action, type Entity, type GameState, type Vec2 } from '../../../src/core/types';
@@ -18,6 +18,7 @@ import {
   key,
   lootTiles,
   pickOne,
+  roomKey,
   samePos,
   shuffled,
   sightSet,
@@ -29,6 +30,7 @@ import {
 
 interface SneakyMemory {
   waited?: number;
+  room?: string;
 }
 
 /** Same test as the rules' isBehind: strictly on the side opposite the target's facing. */
@@ -69,6 +71,10 @@ export const sneaky: BotPolicy = {
   loadout: () => ['rake', 'hayBale', 'scarecrow'],
   choose(state, legal, ctx) {
     const mem = ctx.memory as SneakyMemory;
+    if (mem.room !== roomKey(state)) {
+      mem.room = roomKey(state);
+      mem.waited = 0;
+    }
     const endTurn = legal.find((a) => a.kind === 'endTurn')!;
     const me = playerPos(state);
     const paths = intentTiles(state);

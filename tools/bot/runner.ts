@@ -2,10 +2,11 @@
  * Headless runner: plays the pure engine (no Phaser) for one seed with a pluggable bot policy.
  * Deterministic: the bot only gets randomness from the engine's createRng, seeded from the heist seed.
  *
- * A run ends when the heist is won or lost, after `maxTurns` turns (timeout), or on the first
- * thrown error or broken invariant (error). Invariants are checked around every step.
+ * A run is a full heist (E-11: floors × rooms, optional vault + escape countdown). It ends when the
+ * heist is won or lost, after `maxTurns` turns (timeout), or on the first thrown error or broken
+ * invariant (error). Invariants are checked around every step.
  */
-import { IllegalActionError, createRng, engine, isWalkable, tileAt, toolTargets } from '../../src/core';
+import { IllegalActionError, createRng, engine, heistPlan, isFinalRoom, isWalkable, tileAt, toolTargets } from '../../src/core';
 import type { Action, ContentPack, GameEvent, GameState, HeistOptions, Phase, Rng, Vec2 } from '../../src/core/types';
 
 export interface BotContext {
@@ -32,12 +33,14 @@ export interface RunOptions {
 }
 
 export const DEFAULT_RUN_OPTIONS: RunOptions = {
-  maxTurns: 30,
+  maxTurns: 300,
   maxStepsPerTurn: 20,
   heist: { districtId: 'branch', countermeasures: [] },
 };
 
 export type Outcome = 'won' | 'lost' | 'timeout' | 'error';
+/** Why a lost heist was lost: out of hearts, or the vault's escape countdown ran out. */
+export type LostBy = 'caught' | 'escapeExpired';
 
 export interface SeedResult {
   seed: number;
@@ -52,6 +55,10 @@ export interface SeedResult {
   pickups: number;
   lootValue: number;
   hearts: number;
+  /** stats.roomsEntered at the end (1 = still in the first room) */
+  rooms: number;
+  vaultOpened: boolean;
+  lostBy?: LostBy;
   /** useTool actions per tool id */
   toolUses: Record<string, number>;
   finalPos: Vec2 | null;
@@ -182,6 +189,41 @@ export function checkPhases(before: Phase, events: GameEvent[], after: Phase): s
   return null;
 }
 
+type Plan = ReturnType<typeof heistPlan>;
+
+/** Position of (floor, room) in the plan's visiting order, or -1 if it is outside the plan. */
+function planIndex(plan: Plan, floor: number, room: number): number {
+  if (floor < 0 || floor >= plan.length || room < 0 || room >= plan[floor]!.length) return -1;
+  return plan.slice(0, floor).reduce((n, f) => n + f.length, 0) + room;
+}
+
+/**
+ * Heist progression across one step: rooms advance one at a time in plan order and only with a
+ * 'roomCleared' event; roomsEntered tracks it; won only from the final room; heat stays 0..100;
+ * the escape countdown starts only with 'vaultOpened', never stops, and never counts up.
+ */
+export function checkProgress(plan: Plan, before: GameState, events: GameEvent[], after: GameState): string | null {
+  const i0 = planIndex(plan, before.floor, before.room);
+  const i1 = planIndex(plan, after.floor, after.room);
+  if (i1 < 0) return `floor ${after.floor} room ${after.room} is outside the plan ${JSON.stringify(plan)}`;
+  const cleared = events.filter((e) => e.kind === 'roomCleared');
+  if (i1 !== i0 + cleared.length) return `room index ${i0} → ${i1} with ${cleared.length} roomCleared event(s)`;
+  const lastCleared = cleared.at(-1);
+  if (lastCleared && (lastCleared.nextFloor !== after.floor || lastCleared.nextRoom !== after.room)) {
+    return `roomCleared says f${lastCleared.nextFloor}r${lastCleared.nextRoom} but state is f${after.floor}r${after.room}`;
+  }
+  if (after.stats.roomsEntered !== i1 + 1) return `stats.roomsEntered ${after.stats.roomsEntered} but this is room #${i1 + 1}`;
+  if (after.phase === 'won' && !isFinalRoom(plan, after.floor, after.room)) return `won in f${after.floor}r${after.room}, not the final room`;
+  if (after.heat < 0 || after.heat > 100) return `heat ${after.heat} outside 0..100`;
+  const opened = events.some((e) => e.kind === 'vaultOpened');
+  const e0 = before.escapeTurnsLeft;
+  const e1 = after.escapeTurnsLeft;
+  if (opened !== (e0 === null && e1 !== null)) return `vaultOpened event ${opened} but escapeTurnsLeft ${e0} → ${e1}`;
+  if (e0 !== null && (e1 === null || e1 > e0)) return `escapeTurnsLeft ${e0} → ${e1}`;
+  if (e1 !== null && e1 <= 0 && after.phase !== 'lost' && after.phase !== 'won') return `escape countdown at ${e1} but phase '${after.phase}'`;
+  return null;
+}
+
 /** Nothing may happen after won/lost: no legal actions, and step() refuses. */
 export function checkTerminal(state: GameState, pack: ContentPack): string | null {
   const legal = engine.legalActions(state, pack);
@@ -211,11 +253,14 @@ export function runSeed(pack: ContentPack, seed: number, bot: BotPolicy, opts: R
     pickups: 0,
     lootValue: 0,
     hearts: 0,
+    rooms: 0,
+    vaultOpened: false,
     toolUses: {},
     finalPos: null,
     stateHash: '',
   };
   let state: GameState | null = null;
+  const plan = heistPlan(pack, opts.heist.districtId, seed);
 
   try {
     state = deepFreeze(engine.newHeist(pack, { ...opts.heist, seed, loadout }));
@@ -240,6 +285,7 @@ export function runSeed(pack: ContentPack, seed: number, bot: BotPolicy, opts: R
       const where = `after ${JSON.stringify(action)} on turn ${state.turn}`;
       invariant(checkPhases(before.phase, events, state.phase), where);
       invariant(checkIntentsKept(before, events, state), where);
+      invariant(checkProgress(plan, before, events, state), where);
       invariant(checkState(state, pack), where);
 
       result.steps++;
@@ -257,6 +303,7 @@ export function runSeed(pack: ContentPack, seed: number, bot: BotPolicy, opts: R
     if (TERMINAL.has(state.phase)) {
       invariant(checkTerminal(state, pack), `terminal phase '${state.phase}'`);
       result.outcome = state.phase === 'won' ? 'won' : 'lost';
+      if (state.phase === 'lost') result.lostBy = state.player.hearts === 0 ? 'caught' : 'escapeExpired';
     }
   } catch (err) {
     result.outcome = 'error';
@@ -266,6 +313,8 @@ export function runSeed(pack: ContentPack, seed: number, bot: BotPolicy, opts: R
   if (state) {
     result.lootValue = state.player.carriedValue;
     result.hearts = state.player.hearts;
+    result.rooms = state.stats.roomsEntered;
+    result.vaultOpened = state.escapeTurnsLeft !== null;
     try {
       result.finalPos = { ...playerPos(state) };
     } catch {

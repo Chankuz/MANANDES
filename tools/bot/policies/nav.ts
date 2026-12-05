@@ -110,10 +110,44 @@ export function moveTo(legal: Action[], to: Vec2 | null): MoveAction | undefined
   return legal.find((a): a is MoveAction => a.kind === 'move' && a.path.length === 1 && samePos(a.path[0]!, to));
 }
 
-/** Step toward the nearest loot, or the exit once no loot is reachable. */
-export function towardGoal(state: GameState, legal: Action[], opts: NavOpts = {}): MoveAction | undefined {
-  return moveTo(legal, firstStep(state, lootTiles(state), opts)) ?? moveTo(legal, firstStep(state, exitTiles(state), opts));
+/** Walkable tiles next to an unopened vault (where openVault becomes legal); [] once it is open. */
+export function vaultSides(state: GameState): Vec2[] {
+  if (state.escapeTurnsLeft !== null) return [];
+  const out: Vec2[] = [];
+  state.grid.tiles.forEach((t, i) => {
+    if (t !== 'vault') return;
+    const v = { x: i % state.grid.width, y: Math.floor(i / state.grid.width) };
+    for (const d of DIRS) {
+      const p = add(v, d);
+      if (isWalkable(state.grid, p) && tileAt(state.grid, p) !== 'exit') out.push(p);
+    }
+  });
+  return out;
 }
+
+export interface GoalOpts extends NavOpts {
+  /** head for the vault (after loot, before the exit) while it is unopened */
+  vault?: boolean;
+}
+
+/**
+ * Step toward the next goal: nearest loot, then (opts.vault) the vault, then the exit. Once the
+ * escape countdown runs, only the exit counts.
+ */
+export function towardGoal(state: GameState, legal: Action[], opts: GoalOpts = {}): MoveAction | undefined {
+  const exit = () => moveTo(legal, firstStep(state, exitTiles(state), opts));
+  if (state.escapeTurnsLeft !== null) return exit();
+  return (
+    moveTo(legal, firstStep(state, lootTiles(state), opts)) ??
+    (opts.vault ? moveTo(legal, firstStep(state, vaultSides(state), opts)) : undefined) ??
+    exit()
+  );
+}
+
+export const openVault = (legal: Action[]) => legal.find((a) => a.kind === 'openVault');
+
+/** Where the heist is: "floor:room". A change means a room was cleared (progress). */
+export const roomKey = (state: GameState) => `${state.floor}:${state.room}`;
 
 export function toolActions(legal: Action[], slot?: number): UseToolAction[] {
   return legal.filter((a): a is UseToolAction => a.kind === 'useTool' && (slot === undefined || a.slot === slot));

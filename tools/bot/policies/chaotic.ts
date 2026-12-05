@@ -4,12 +4,16 @@
  * seed with the bot RNG so every tool gets coverage across a batch.
  *
  * Targeting: mud on an announced enemy path, bees next to the nearest enemy, chickens and the
- * cow bell anywhere legal.
+ * cow bell anywhere legal. Whether it goes for the vault is a coin flip per run (bot RNG).
  */
 import type { Action, GameState } from '../../../src/core/types';
 import { DIRS } from '../../../src/core/types';
 import type { BotContext, BotPolicy } from '../runner';
-import { consciousEnemies, intentTiles, key, manhattan, pickOne, shuffled, toolActions, towardGoal, type UseToolAction } from './nav';
+import { consciousEnemies, intentTiles, key, manhattan, openVault, pickOne, shuffled, toolActions, towardGoal, type UseToolAction } from './nav';
+
+interface ChaoticMemory {
+  wantsVault?: boolean;
+}
 
 export const CHAOS_TOOLS = ['chickens', 'beehive', 'cowBell', 'mudBucket'];
 
@@ -42,13 +46,18 @@ export const chaotic: BotPolicy = {
   name: 'chaotic',
   loadout: (rng) => shuffled(rng, CHAOS_TOOLS).slice(0, 3),
   choose(state, legal, ctx) {
+    const mem = ctx.memory as ChaoticMemory;
+    mem.wantsVault ??= ctx.rng.next() < 0.5;
     const endTurn = legal.find((a) => a.kind === 'endTurn')!;
+    if (mem.wantsVault && openVault(legal)) return openVault(legal)!;
     if (!state.player.actionUsed) {
       const tool = useSomeTool(state, legal, ctx);
       if (tool) return tool;
     }
     return (
-      towardGoal(state, legal, { order: shuffled(ctx.rng, DIRS) }) ?? legal.find((a) => a.kind === 'pickup') ?? endTurn
+      towardGoal(state, legal, { order: shuffled(ctx.rng, DIRS), vault: mem.wantsVault }) ??
+      legal.find((a) => a.kind === 'pickup') ??
+      endTurn
     );
   },
 };
