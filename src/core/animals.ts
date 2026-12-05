@@ -95,7 +95,7 @@ export function runAnimalPhase(ctx: StepCtx): void {
   emitNoises(ctx, noisy);
 
   tickStatuses(ctx);
-  tickTileEffects(s, events);
+  tickTileEffects(s, events, ctx.freshEffects);
 
   for (const a of Object.values(s.entities)) {
     if (a.lifetime === undefined) continue;

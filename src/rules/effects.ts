@@ -28,7 +28,8 @@ function addStatus(ctx: StepCtx, who: Entity, status: Status): void {
 
 /** Enemy becomes suspicious and announces an investigate intent toward `at` (emits intentChanged now). */
 export function investigate(ctx: StepCtx, enemy: Entity, at: Vec2): boolean {
-  if (enemy.kind !== 'enemy' || isKnockedOut(enemy)) return false;
+  // knocked out or dazed (stunned): it cannot react to anything
+  if (enemy.kind !== 'enemy' || isKnockedOut(enemy) || enemy.statuses.some((st) => st.kind === 'stunned')) return false;
   const path = pathFor(ctx.s, enemy, at);
   if (!path) return false;
   if (enemy.awareness === 'unaware') {

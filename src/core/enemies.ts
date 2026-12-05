@@ -13,6 +13,7 @@
  */
 import { catchPlayer } from '../combat/catch';
 import { stun } from '../rules/effects';
+import { cutPathsAt } from './tools';
 import type { StepCtx } from './ctx';
 import { enemyDefOf } from './defs';
 import { checkSight } from './detection';
@@ -32,7 +33,7 @@ function enemyDef(state: GameState, pack: ContentPack, e: Entity): EnemyDef {
 }
 
 /** Behaviours that walk a back-and-forth patrol route (the cleaner patrols when idle). */
-const PATROLLERS: ReadonlySet<string> = new Set(['patrol', 'fly', 'cleaner']);
+const PATROLLERS: ReadonlySet<string> = new Set(['patrol', 'fly', 'cleaner', 'boss']);
 
 /** Enemies patrol floor and doors only — not the entry/exit tiles; ground units also not through objects. */
 function patrolTileFor(state: GameState, e: Entity): (p: Vec2) => boolean {
@@ -87,6 +88,9 @@ function seesPlayer(state: GameState, pack: ContentPack, e: Entity): boolean {
   const me = playerEntity(state).pos;
   return sightTiles(state, pack, e.id).some((p) => samePos(p, me));
 }
+
+/** The Auditor's "DENIED" stamps: blocking tile effects with this sourceId. */
+export const STAMP = 'stamp';
 
 /** Scent trail left by the player (src/core/turn.ts): tile effects with this sourceId. */
 export const SCENT = 'scent';
@@ -143,9 +147,46 @@ function patrolPath(state: GameState, e: Entity, route: Vec2[], speed: number): 
   return path;
 }
 
+/**
+ * The Auditor ('boss'): on cooldown turns, if it has a focus — the lure it is drawn to, else the
+ * player when it sees them or is hunting (suspicious/alert) — it announces a 'stamp' on up to
+ * `stampCount` free tiles nearest the focus (within `stampRange` of itself; never entry/exit or an
+ * occupied tile). Around the player that fences them in; around a lure it blocks its own path.
+ */
+function planStamp(state: GameState, pack: ContentPack, e: Entity, def: EnemyDef): Intent | null {
+  const p = def.params ?? {};
+  const cooldown = Math.max(1, p.stampCooldown ?? 2);
+  if (state.turn % cooldown !== 0) return null;
+  const lureId = e.statuses.find((st) => st.kind === 'lured')?.targetId;
+  const me = playerEntity(state);
+  const focus = (lureId ? state.entities[lureId]?.pos : undefined) ??
+    (seesPlayer(state, pack, e) || e.awareness === 'suspicious' || e.awareness === 'alert' ? me.pos : undefined);
+  if (!focus) return null;
+  const range = p.stampRange ?? 5;
+  const dist = (a: Vec2, b: Vec2) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  const tiles: Vec2[] = [];
+  for (let y = 0; y < state.grid.height; y++) {
+    for (let x = 0; x < state.grid.width; x++) {
+      const t = { x, y };
+      if (tileAt(state.grid, t) !== 'floor' && tileAt(state.grid, t) !== 'door') continue;
+      if (dist(t, e.pos) > range || dist(t, focus) > 2 || samePos(t, focus)) continue;
+      if (Object.values(state.entities).some((o) => samePos(o.pos, t))) continue;
+      if (state.tileEffects.some((fx) => fx.blocksMovement && samePos(fx.pos, t))) continue;
+      tiles.push(t);
+    }
+  }
+  tiles.sort((a, b) => dist(a, focus) - dist(b, focus) || a.y - b.y || a.x - b.x);
+  const chosen = tiles.slice(0, Math.max(1, Math.min(3, p.stampCount ?? 3)));
+  return chosen.length ? { kind: 'stamp', tiles: chosen } : null;
+}
+
 function planIntent(state: GameState, pack: ContentPack, e: Entity, def: EnemyDef, events: GameEvent[]): Intent {
   if (def.behaviour === 'cycle') return planLaser(e, def, state.turn, events);
   if (isKnockedOut(e) || hasStatus(e, 'stunned')) return { kind: 'wait' };
+  if (def.behaviour === 'boss') {
+    const stampIntent = planStamp(state, pack, e, def);
+    if (stampIntent) return stampIntent;
+  }
   // Lured (a dog drawn to a chicken, a guard staring at a scarecrow): head for the lure, then face it.
   const lureId = e.statuses.find((st) => st.kind === 'lured')?.targetId;
   const lureTarget = lureId ? state.entities[lureId] : undefined;
@@ -265,6 +306,20 @@ function walk(ctx: StepCtx, e: Entity, path: Vec2[]): number {
   return steps;
 }
 
+/** Apply an announced stamp: each still-free tile blocks movement for `stampTurns` (2) player turns. */
+function stamp(ctx: StepCtx, e: Entity, tiles: Vec2[]): void {
+  const { s, events } = ctx;
+  const turns = enemyDef(s, ctx.pack, e).params?.stampTurns ?? 2;
+  for (const t of tiles) {
+    if (Object.values(s.entities).some((o) => samePos(o.pos, t))) continue; // stepped onto since: spared
+    const effect = { pos: { ...t }, tags: [], turnsLeft: turns, sourceId: STAMP, blocksMovement: true };
+    s.tileEffects.push(effect);
+    ctx.freshEffects.add(effect);
+    events.push({ kind: 'tileEffectAdded', effect: structuredClone(effect) });
+    cutPathsAt(ctx, t);
+  }
+}
+
 /** Cleaner bot: mop the mud under it and haul away any heavy object next to it. */
 function clean(ctx: StepCtx, e: Entity): void {
   const { s, events } = ctx;
@@ -307,9 +362,10 @@ export function runEnemyPhase(ctx: StepCtx): void {
       case 'alarm':
         raiseHeat(state, enemyDef(state, ctx.pack, e).heatOnSpot, events);
         break;
-      case 'wait':
       case 'stamp':
-        // 'stamp' arrives with the boss.
+        stamp(ctx, e, intent.tiles);
+        break;
+      case 'wait':
         break;
     }
     if (e.tags.includes('cleaner')) clean(ctx, e);

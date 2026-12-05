@@ -24,7 +24,11 @@ export function conditionMatches(when: RuleCondition, source: Entity, target: En
   if (!when.target) return target === undefined;
   if (!target || !matchesQuery(target.tags, when.target)) return false;
   if (when.maxDistance !== undefined && manhattan(source.pos, target.pos) > when.maxDistance) return false;
-  if (when.targetAwareness && (!target.awareness || !when.targetAwareness.includes(target.awareness))) return false;
+  if (when.targetAwareness) {
+    // a stunned enemy is dazed: it cannot react, so it counts as 'unaware' (E-13, the boss knock-out)
+    const awareness = target.statuses.some((st) => st.kind === 'stunned') ? 'unaware' : target.awareness;
+    if (!awareness || !when.targetAwareness.includes(awareness)) return false;
+  }
   if (when.fromBehind !== undefined && isBehind(source, target) !== when.fromBehind) return false;
   return true;
 }

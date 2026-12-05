@@ -35,8 +35,11 @@ export function removeTileEffects(state: GameState, pred: (t: TileEffect) => boo
   state.tileEffects = keep;
 }
 
-/** Timed tile effects (turnsLeft !== null) count down once per enemy phase and expire at 0. */
-export function tickTileEffects(state: GameState, events: GameEvent[]): void {
-  for (const t of state.tileEffects) if (t.turnsLeft !== null) t.turnsLeft -= 1;
+/**
+ * Timed tile effects (turnsLeft !== null) count down once per enemy phase and expire at 0. Effects
+ * created during this step (`fresh`) skip their first tick, so turnsLeft N = N whole player turns.
+ */
+export function tickTileEffects(state: GameState, events: GameEvent[], fresh: ReadonlySet<TileEffect> = new Set()): void {
+  for (const t of state.tileEffects) if (t.turnsLeft !== null && !fresh.has(t)) t.turnsLeft -= 1;
   removeTileEffects(state, (t) => t.turnsLeft !== null && t.turnsLeft <= 0, events);
 }
