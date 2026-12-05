@@ -2,14 +2,10 @@ import type { ContentPack, TextPool } from '../core/types';
 
 /**
  * Keys the client uses that text.json does not have yet (requested in
- * docs/handoff/C-to-K-ui-keys-2.md). Used only while the key is missing; delete each
+ * docs/handoff/C-to-K-ui-keys-3.md). Used only while the key is missing; delete each
  * entry once the Content agent adds it.
  */
 const PENDING_UI_TEXT: Record<string, string> = {
-  'ui.toolNoTargets': 'No free tile in range for that.',
-  'ui.heatLabel': 'HEAT',
-  'ui.toastSpotted': 'Spotted!',
-  'ui.toastAlarm': 'ALARM! Someone hit the big red button.',
   // C-06 campaign screens
   'ui.gameTitle': 'BARN TO BANK',
   'ui.titleTagline': 'They took the farm. You take the bank.',

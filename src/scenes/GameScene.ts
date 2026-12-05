@@ -2,7 +2,18 @@ import Phaser from 'phaser';
 import { loadContentPack } from '../content';
 import { pickBark } from '../city';
 import { checkAction, DIR_VEC, engine, heistResult, IllegalActionError, pathTo, sightTiles, toolTargets } from '../core';
-import { DIRS, type Action, type ContentPack, type Dir, type GameEvent, type GameState, type Rng, type SaveFile, type Vec2 } from '../core/types';
+import {
+  DIRS,
+  type Action,
+  type ContentPack,
+  type Dir,
+  type GameEvent,
+  type GameState,
+  type Rng,
+  type SaveFile,
+  type TileEffect,
+  type Vec2,
+} from '../core/types';
 import {
   drawAlarmFrame,
   drawCone,
@@ -64,6 +75,8 @@ export class GameScene extends Phaser.Scene {
   private readonly display = new Map<string, Shown>();
   /** Awareness/status glyph over each enemy, by entity id. */
   private readonly glyphs = new Map<string, Phaser.GameObjects.Text>();
+  /** Tile effects as drawn; follows tileEffectAdded/Removed during playback, snaps to state after. */
+  private shownEffects: TileEffect[] = [];
   private hoverTile: Vec2 | null = null;
   private hoverPath: Vec2[] | null = null;
   /** Loadout slot armed for targeting, or null when clicks move. */
@@ -355,7 +368,6 @@ export class GameScene extends Phaser.Scene {
     for (const e of Object.values(this.state.entities)) {
       if (!this.display.has(e.id) && !spawnedNow.has(e.id)) this.display.set(e.id, shownOf(e));
     }
-    this.drawTileEffects();
     const run = ++this.playback;
     const queue = [...events];
     this.animating = true;
@@ -400,6 +412,16 @@ export class GameScene extends Phaser.Scene {
           this.hud.toast(t(this.pack, 'ui.toastSpotted'));
           this.time.delayedCall(SPOTTED_PAUSE_MS, next);
           return;
+        case 'tileEffectAdded':
+          this.shownEffects.push(ev.effect);
+          this.drawTileEffects();
+          return next();
+        case 'tileEffectRemoved':
+          this.shownEffects = this.shownEffects.filter(
+            (t) => !(samePos(t.pos, ev.pos) && (ev.sourceId === undefined || t.sourceId === ev.sourceId)),
+          );
+          this.drawTileEffects();
+          return next();
         case 'heatChanged':
           this.hud.setHeat(ev.to, ev.to > ev.from);
           return next();
@@ -420,6 +442,7 @@ export class GameScene extends Phaser.Scene {
     this.animating = false;
     this.display.clear();
     for (const e of Object.values(this.state.entities)) this.display.set(e.id, shownOf(e));
+    this.shownEffects = structuredClone(this.state.tileEffects);
     this.drawTileEffects();
     if (this.selectedSlot !== null && toolTargets(this.state, this.selectedSlot, this.pack).length === 0) {
       this.selectedSlot = null;
@@ -483,7 +506,7 @@ export class GameScene extends Phaser.Scene {
 
   private drawTileEffects(): void {
     this.effectsGfx.clear();
-    drawTileEffects(this.effectsGfx, this.state.tileEffects, this.origin);
+    drawTileEffects(this.effectsGfx, this.shownEffects, this.origin);
   }
 
   private drawEntities(): void {
