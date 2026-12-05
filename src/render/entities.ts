@@ -8,7 +8,9 @@ export interface EntityStyle {
   color: number;
   /** px, even so it stays pixel-aligned */
   size: number;
-  shape: 'square' | 'ring' | 'cross' | 'bale' | 'bees';
+  shape: 'square' | 'ring' | 'cross' | 'bale' | 'bees' | 'laser';
+  /** flyers get a ground shadow and are drawn a little raised */
+  flying?: boolean;
   /** back to front: loot 0, objects 1, animals 2, enemies 3, player 4 */
   layer: number;
   /** draw a facing notch (enemies: shows camera rotation and where the cone points) */
@@ -17,15 +19,15 @@ export interface EntityStyle {
 
 export const PLAYER_COLOR = 0x4cc9f0;
 
-const ENEMY_STYLES: Record<string, Pick<EntityStyle, 'color' | 'size' | 'shape'>> = {
+const ENEMY_STYLES: Record<string, Pick<EntityStyle, 'color' | 'size' | 'shape' | 'flying'>> = {
   mallGuard: { color: 0xe63946, size: 14, shape: 'square' },
   riotCop: { color: 0x9d0208, size: 14, shape: 'ring' },
   cctvCamera: { color: 0x8d99ae, size: 10, shape: 'square' },
   counterClerk: { color: 0x9d4edd, size: 12, shape: 'square' },
   policeDog: { color: 0xbc6c25, size: 10, shape: 'square' },
-  patrolDrone: { color: 0x48cae4, size: 10, shape: 'ring' },
+  patrolDrone: { color: 0x48cae4, size: 10, shape: 'ring', flying: true },
   cleanerBot: { color: 0x90be6d, size: 12, shape: 'square' },
-  laserGate: { color: 0xff006e, size: 14, shape: 'ring' },
+  laserGate: { color: 0xff006e, size: 10, shape: 'laser' },
 };
 
 const TOOL_STYLES: Record<string, Pick<EntityStyle, 'color' | 'size' | 'shape'>> = {
@@ -82,8 +84,13 @@ export function statusGlyph(s: Shown): string {
 export function drawShown(g: Phaser.GameObjects.Graphics, s: Shown, origin: Vec2): void {
   const { color, size, shape } = s.style;
   const x = Math.round(origin.x + s.pos.x * TILE_SIZE + (TILE_SIZE - size) / 2);
-  const y = Math.round(origin.y + s.pos.y * TILE_SIZE + (TILE_SIZE - size) / 2);
+  let y = Math.round(origin.y + s.pos.y * TILE_SIZE + (TILE_SIZE - size) / 2);
   const mid = size / 2;
+  if (s.style.flying) {
+    // shadow on the floor, body lifted
+    g.fillStyle(0x0b0b1a, 0.55).fillRect(x + 1, y + size, size - 2, 2);
+    y -= 3;
+  }
   g.fillStyle(color);
   switch (shape) {
     case 'square':
@@ -101,6 +108,21 @@ export function drawShown(g: Phaser.GameObjects.Graphics, s: Shown, origin: Vec2
       g.fillRect(x, y, size, size);
       g.fillStyle(0xb08a3e).fillRect(x, y + 3, size, 1).fillRect(x, y + size - 4, size, 1);
       break;
+    case 'laser': {
+      // off ('disabled'): a dim post outline; on: bright post with the beam across the tile
+      const tx = Math.round(origin.x + s.pos.x * TILE_SIZE);
+      const ty = Math.round(origin.y + s.pos.y * TILE_SIZE);
+      if (s.statuses.includes('disabled')) {
+        g.fillStyle(0x5a1a33).fillRect(x, y, size, 1).fillRect(x, y + size - 1, size, 1).fillRect(x, y, 1, size).fillRect(x + size - 1, y, 1, size);
+      } else {
+        const v = DIR_VEC[s.facing];
+        g.fillStyle(color, 0.85);
+        if (v.x !== 0) g.fillRect(tx + 7, ty, 2, TILE_SIZE);
+        else g.fillRect(tx, ty + 7, TILE_SIZE, 2);
+        g.fillStyle(color).fillRect(x + 2, y + 2, size - 4, size - 4);
+      }
+      return; // no facing notch: the beam shows it
+    }
     case 'bees':
       // a little swarm: three 2px dots
       g.fillRect(x, y, 2, 2).fillRect(x + size - 2, y + 2, 2, 2).fillRect(x + 2, y + size - 2, 2, 2);
@@ -118,12 +140,20 @@ export function drawShown(g: Phaser.GameObjects.Graphics, s: Shown, origin: Vec2
   }
 }
 
-/** Ground effects: mud (slippery) as brown puddles, movement-blocking stamps as a dark cross. */
+/**
+ * Ground effects: mud (slippery) as brown puddles, movement-blocking stamps as a dark cross,
+ * motion sensors as a small floor plate, the dog's scent trail as a barely-there tint.
+ */
 export function drawTileEffects(g: Phaser.GameObjects.Graphics, effects: TileEffect[], origin: Vec2): void {
   for (const t of effects) {
     const px = origin.x + t.pos.x * TILE_SIZE;
     const py = origin.y + t.pos.y * TILE_SIZE;
-    if (t.blocksMovement) {
+    if (t.sourceId === 'scent') {
+      g.fillStyle(0xbc6c25, 0.08).fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+    } else if (t.sourceId === 'motionSensor' || t.tags.includes('sensor')) {
+      g.fillStyle(0x2b2f44).fillRect(px + 5, py + 5, 6, 6);
+      g.fillStyle(0x48cae4).fillRect(px + 7, py + 7, 2, 2);
+    } else if (t.blocksMovement) {
       g.fillStyle(0x6a040f, 0.8).fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
       g.fillStyle(0x0b0b1a).fillRect(px + 7, py + 3, 2, TILE_SIZE - 6).fillRect(px + 3, py + 7, TILE_SIZE - 6, 2);
     } else if (t.tags.includes('slippery')) {
