@@ -113,7 +113,7 @@ export function drawShown(g: Phaser.GameObjects.Graphics, s: Shown, origin: Vec2
       const tx = Math.round(origin.x + s.pos.x * TILE_SIZE);
       const ty = Math.round(origin.y + s.pos.y * TILE_SIZE);
       if (s.statuses.includes('disabled')) {
-        g.fillStyle(0x5a1a33).fillRect(x, y, size, 1).fillRect(x, y + size - 1, size, 1).fillRect(x, y, 1, size).fillRect(x + size - 1, y, 1, size);
+        g.fillStyle(0x9b3a62).fillRect(x, y, size, 1).fillRect(x, y + size - 1, size, 1).fillRect(x, y, 1, size).fillRect(x + size - 1, y, 1, size);
       } else {
         const v = DIR_VEC[s.facing];
         g.fillStyle(color, 0.85);
@@ -151,7 +151,9 @@ export function drawTileEffects(g: Phaser.GameObjects.Graphics, effects: TileEff
     if (t.sourceId === 'scent') {
       g.fillStyle(0xbc6c25, 0.08).fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
     } else if (t.sourceId === 'motionSensor' || t.tags.includes('sensor')) {
-      g.fillStyle(0x2b2f44).fillRect(px + 5, py + 5, 6, 6);
+      // 8px plate with a cyan rim and eye
+      g.fillStyle(0x48cae4, 0.7).fillRect(px + 4, py + 4, 8, 8);
+      g.fillStyle(0x1c1d2b).fillRect(px + 5, py + 5, 6, 6);
       g.fillStyle(0x48cae4).fillRect(px + 7, py + 7, 2, 2);
     } else if (t.blocksMovement) {
       g.fillStyle(0x6a040f, 0.8).fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
