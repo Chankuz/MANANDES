@@ -150,9 +150,9 @@ describe('[B-02] stats.turns counts the turns actually played', () => {
   it('being caught out of hearts in the enemy phase counts that turn too', () => {
     const pocket = packWithRooms(['####', '#g.#', '##P#', '####']);
     let s = step(newHeist(pocket, opts(1)), { kind: 'move', path: [{ x: 2, y: 1 }] }, pocket).state;
-    for (let i = 0; i < 3; i++) s = step(s, { kind: 'endTurn' }, pocket).state;
+    for (let i = 0; i < 5; i++) s = step(s, { kind: 'endTurn' }, pocket).state; // catch/rest ×2, catch (E-12)
     expect(s.phase).toBe('lost');
     expect(s.stats.turns).toBe(s.turn);
-    expect(s.stats.turns).toBe(3);
+    expect(s.stats.turns).toBe(5);
   });
 });

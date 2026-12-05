@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAction, heistPlan, heistResult, legalActions, newHeist, sightTiles, step } from '../../src/core';
+import { checkAction, heistPlan, heistResult, legalActions, newHeist, pathTo, sightTiles, step } from '../../src/core';
 import { DIR_VEC, addVec, isWalkable, manhattan, samePos, tileAt } from '../../src/core/grid';
 import { DEFAULT_LEGEND, validateContentPack } from '../../src/content/schema';
 import { DIRS, type Action, type ContentPack, type GameEvent, type GameState, type RoomTemplate, type Vec2 } from '../../src/core/types';
@@ -177,7 +177,7 @@ describe('a full heist is playable end to end (real content)', () => {
    * enemy tiles plus their neighbours. If no safe path exists, take the first step only if it is
    * safe, else wait.
    */
-  function play(pack: ContentPack, seed: number): { state: GameState; turns: number; rooms: number } {
+  function play(pack: ContentPack, seed: number, flee = false): { state: GameState; turns: number; rooms: number } {
     const plan = heistPlan(pack, 'branch', seed);
     let s = newHeist(pack, opts(seed));
     const key = (p: Vec2) => `${p.x},${p.y}`;
@@ -222,6 +222,45 @@ describe('a full heist is playable end to end (real content)', () => {
         }
         return null;
       };
+      // flee (optional): if my tile is threatened, move this turn to the reachable safe tile nearest the goal
+      if (flee && danger.has(key(me(s))) && s.player.movesLeft > 0) {
+        const goalDist = new Map<string, number>();
+        const gq: Vec2[] = [];
+        s.grid.tiles.forEach((_, i) => {
+          const p = { x: i % s.grid.width, y: Math.floor(i / s.grid.width) };
+          if (isWalkable(s.grid, p) && goal(p)) {
+            goalDist.set(key(p), 0);
+            gq.push(p);
+          }
+        });
+        for (let i = 0; i < gq.length; i++) {
+          for (const d of DIRS) {
+            const q = addVec(gq[i]!, DIR_VEC[d]);
+            if (!goalDist.has(key(q)) && isWalkable(s.grid, q)) {
+              goalDist.set(key(q), goalDist.get(key(gq[i]!))! + 1);
+              gq.push(q);
+            }
+          }
+        }
+        let best: Vec2[] | null = null;
+        let bestScore = Infinity;
+        for (let y = me(s).y - 3; y <= me(s).y + 3; y++) {
+          for (let x = me(s).x - 3; x <= me(s).x + 3; x++) {
+            const p = { x, y };
+            if (danger.has(key(p))) continue;
+            const path = pathTo(s, p);
+            const score = goalDist.get(key(p)) ?? 999;
+            if (path && score < bestScore) {
+              best = path;
+              bestScore = score;
+            }
+          }
+        }
+        if (best) {
+          s = step(s, { kind: 'move', path: best }, pack).state;
+          continue;
+        }
+      }
       const safe = firstStep(true);
       const any = safe ?? firstStep(false);
       const next = any && (safe || !danger.has(key(any)) || goal(any)) ? any : null;
@@ -255,12 +294,81 @@ describe('a full heist is playable end to end (real content)', () => {
     console.log(`[heist] structure: 20/20 escaped · avg turns ${avg((r) => r.turns)} · avg rooms ${avg((r) => r.rooms)}`);
   });
 
-  it('difficulty (reported, not asserted): a cautious bot vs the real enemies always reaches a result', () => {
+  // E-12 target was >= 10/20; measured 2/20 (cautious) and 6/20 (cautious+flee) — reported to the Lead.
+  // The assertion is a regression floor on the deterministic result, not the target.
+  it('difficulty (reported; regression floor): cautious bots vs the real enemies', () => {
     const pack = basePack();
     const results = Array.from({ length: 20 }, (_, i) => play(pack, i + 1));
     for (const r of results) expect(['won', 'lost']).toContain(r.state.phase);
     const won = results.filter((r) => r.state.phase === 'won').length;
+    const fleeing = Array.from({ length: 20 }, (_, i) => play(pack, i + 1, true));
+    const wonFleeing = fleeing.filter((r) => r.state.phase === 'won').length;
+    console.log(`[heist] cautious+flee bot vs real enemies: won ${wonFleeing}/20 · avg rooms reached ${(fleeing.reduce((a, r) => a + r.rooms, 0) / 20).toFixed(1)}`);
     const avg = (f: (r: (typeof results)[0]) => number) => (results.reduce((a, r) => a + f(r), 0) / results.length).toFixed(1);
     console.log(`[heist] cautious bot vs real enemies: won ${won}/20 · avg turns ${avg((r) => r.turns)} · avg rooms reached ${avg((r) => r.rooms)}`);
+    expect(wonFleeing, 'regression floor for the cautious+flee bot').toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('[E-12] contracts v4 + balance levers', () => {
+  const at = (s: GameState, x: number, y: number) => samePos(me(s), { x, y });
+
+  function toVault(pack: ContentPack, seed: number): GameState {
+    let s = toFinalRoom(pack, seed);
+    while (!at(s, 2, 1)) {
+      if (s.player.movesLeft === 0) s = step(s, end, pack).state;
+      else s = step(s, { kind: 'move', path: [addVec(me(s), DIR_VEC.E)] }, pack).state;
+    }
+    return s.player.actionUsed ? step(s, end, pack).state : s;
+  }
+
+  it('the vault is worth DistrictDef.vaultValue; without it, 5 × lootValue.max', () => {
+    const withValue = (() => {
+      const p = towerPack();
+      return validateContentPack({ ...p, districts: p.districts.map((d) => ({ ...d, vaultValue: 999 })) });
+    })();
+    const s1 = toVault(withValue, 3);
+    expect(step(s1, { kind: 'openVault' }, withValue).state.player.carriedValue - s1.player.carriedValue).toBe(999);
+
+    const without = (() => {
+      const p = towerPack();
+      return validateContentPack({ ...p, districts: p.districts.map(({ vaultValue: _drop, ...d }) => d) });
+    })();
+    const s2 = toVault(without, 3);
+    const max = without.districts.find((d) => d.id === 'branch')!.lootValue.max;
+    expect(step(s2, { kind: 'openVault' }, without).state.player.carriedValue - s2.player.carriedValue).toBe(5 * max);
+  });
+
+  it('HeistOptions.favoriteRoutes is kept in GameState and used in later rooms', () => {
+    const base = basePack();
+    const hall = ['#############', '#...........#', '#...........#', 'P...........>', '#...........#', '#...........#', '#############'];
+    const pack = validateContentPack({
+      ...base,
+      rooms: [
+        { id: 'hallA', rows: hall, floors: [0], districts: ['branch'], tags: ['start'] },
+        { id: 'hallB', rows: hall, floors: [0], districts: ['branch'], tags: ['normal'] },
+      ],
+      districts: base.districts.map((d) => (d.id === 'branch' ? { ...d, floors: 1, roomsPerFloor: { min: 2, max: 2 } } : d)),
+    });
+    let s = newHeist(pack, opts(1, { countermeasures: ['routeGuards'], favoriteRoutes: ['f0r1:left'] }));
+    expect(s.favoriteRoutes).toEqual(['f0r1:left']);
+    expect(Object.values(s.entities).find((e) => e.defId === 'mallGuard')!.pos.y).toBe(3); // no favourite for f0r0
+    // test setup: remove room 0's guard so the player can walk straight out along row 3
+    delete s.entities[Object.values(s.entities).find((e) => e.defId === 'mallGuard')!.id];
+    while (s.room === 0 && s.phase === 'player') s = walkToExit(s, pack).state;
+    expect(s.room).toBe(1);
+    const g = Object.values(s.entities).find((e) => e.defId === 'mallGuard')!;
+    expect([1, 2]).toContain(g.pos.y);
+  });
+
+  it('+1 heart when a floor is cleared, capped at maxHearts', () => {
+    const pack = towerPack({ min: 1, max: 1 }); // floor 0: towerStart; floor 1: towerVault
+    const s0 = newHeist(pack, opts(1));
+    s0.player.hearts = 1; // test setup
+    const { state, events } = walkToExit(s0, pack);
+    expect(events).toContainEqual({ kind: 'roomCleared', nextFloor: 1, nextRoom: 0 });
+    expect(state.player.hearts).toBe(2);
+    const full = walkToExit(newHeist(pack, opts(1)), pack).state;
+    expect(full.player.hearts).toBe(3);
   });
 });

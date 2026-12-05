@@ -17,7 +17,6 @@ export function loadRoom(
   rng: Rng,
   roomId: string,
   events: GameEvent[],
-  favoriteRoutes: readonly string[] = [],
 ): void {
   const room = pack.rooms.find((r) => r.id === roomId);
   if (!room) throw new Error(`unknown room '${roomId}'`);
@@ -59,7 +58,7 @@ export function loadRoom(
   state.grid = grid;
   state.entities = entities;
   state.tileEffects = [];
-  applyCountermeasures(state, pack, rng, nextId, favoriteRoutes);
+  applyCountermeasures(state, pack, rng, nextId, state.favoriteRoutes ?? []);
   initEnemies(state, pack, rng);
   planIntents(state, pack, events);
 }

@@ -5,7 +5,7 @@
  *    Entering a tile effect fires onEnterTile (chickens slide on mud). Bees lured to an ENEMY
  *    (their quarry) sting it when adjacent: stunned for the hive's `stunTurns`;
  * 2. every noisy animal clucks: one 'noise' batch → onNoise rules;
- * 3. statuses tick down on every entity (see tickStatuses);
+ * 3. statuses tick down on every entity (see tickStatuses), timed tile effects too;
  * 4. lifetimes tick down for every temporary entity (animals AND objects such as scarecrows);
  *    at 0 it is removed. So `lifetime: 4` = present for 4 enemy phases.
  */
@@ -16,7 +16,7 @@ import { emitNoises, type NoiseSource } from './noise';
 import { findPath } from './pathing';
 import { pick } from './rng';
 import { DIRS, type Entity, type GameState, type Status, type Vec2 } from './types';
-import { enterTile } from './terrain';
+import { enterTile, tickTileEffects } from './terrain';
 import { hasStatus, isBlocked, playerEntity } from './world';
 
 export const animalsOf = (state: GameState): Entity[] => Object.values(state.entities).filter((e) => e.kind === 'animal');
@@ -95,6 +95,7 @@ export function runAnimalPhase(ctx: StepCtx): void {
   emitNoises(ctx, noisy);
 
   tickStatuses(ctx);
+  tickTileEffects(s, events);
 
   for (const a of Object.values(s.entities)) {
     if (a.lifetime === undefined) continue;

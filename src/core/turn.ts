@@ -24,6 +24,7 @@ import { applyOpenVault, checkOpenVault, reachExit, tickEscape } from './escape'
 import { raiseHeat } from './heat';
 import { emitNoises } from './noise';
 import { recordRouteChoice } from './route';
+import { removeTileEffects } from './terrain';
 import { SCENT, planIntents, runEnemyPhase, syncIntents } from './enemies';
 import { DIR_VEC, addVec, dirBetween, isAdjacent, isWalkable, manhattan, samePos, tileAt } from './grid';
 import { districtOf, stepsPerTurn } from './heist';
@@ -170,7 +171,7 @@ function leaveScent(ctx: StepCtx, from: Vec2): void {
   s.tileEffects.push({ pos: { ...from }, tags: [], turnsLeft: null, sourceId: SCENT });
   const scent = s.tileEffects.filter((t) => t.sourceId === SCENT);
   const drop = new Set(scent.slice(0, Math.max(0, scent.length - trail)));
-  s.tileEffects = s.tileEffects.filter((t) => !drop.has(t));
+  removeTileEffects(s, (t) => drop.has(t), ctx.events);
 }
 
 /** Laser gates: walking through one while it is on trips it ('spotted' + its heatOnSpot). */
