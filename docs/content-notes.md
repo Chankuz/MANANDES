@@ -43,6 +43,7 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - (K-09, C-04 batch) `ui.hudStatus` adds `{maxMoves}` `{load}` `{loot}`; `ui.heavyLoad` (fills `{load}`, keeps leading space), `ui.lootGain` (`{n}`), `ui.endStats` (`{loot}` `{turns}`), `ui.endRetry`.
 - (K-10, C-08 batch) `ui.toolNoTargets`, `ui.heatLabel` (≤6 chars), `ui.toastSpotted` (short, fires often), `ui.toastAlarm`. No placeholders.
 - (K-11, C-06 batch) 23 campaign-screen keys: title, judge samples, grace toggle (`{state}` = `ui.on`/`ui.off`), `ui.farmDebt` (`{debt}`), `ui.preheistTitle` (`{n}`), `ui.summaryDebt` (`{before}` `{after}` `{paid}`), `ui.campaignWon`. Leading key letters are shortcuts — keep them.
+- (K-14, C-10 batch) `ui.hudFloor` (`{floor}` `{floors}` `{room}` `{rooms}`), `ui.roomEntered` (`{floor}` `{room}`), `ui.vaultPrompt` (keep `V`), `ui.vaultOpened`, `ui.escapeCountdown` (`{n}`, ≤16 chars), `ui.reinforcements`.
 - `decoyDrawsAnimals` + `animalsFindDecoy` (rules) — core rule #1 in both placement orders: animals run to a decoy for 3 turns (scarecrow + chickens = guards watch a chicken party). No maxDistance, rooms are small.
 - `mudSlides` (rule #3) — walkers on slippery slide 2, collision stuns 1; excludes `flying` and `heavy` (heavy is rule #7).
 - `hayBlocksSight` (rule #4) — `sightBlock` cuts cones; counters cameras.

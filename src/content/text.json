@@ -45,7 +45,13 @@
     { "key": "ui.summaryLetter", "text": "The bank sent a letter:" },
     { "key": "ui.summaryNext", "text": "SPACE  next heist" },
     { "key": "ui.summaryTitle", "text": "T  title" },
-    { "key": "ui.campaignWon", "text": "The farm is yours again! The bank has nothing left to foreclose but its own pride." }
+    { "key": "ui.campaignWon", "text": "The farm is yours again! The bank has nothing left to foreclose but its own pride." },
+    { "key": "ui.hudFloor", "text": "FLOOR {floor}/{floors} · ROOM {room}/{rooms}" },
+    { "key": "ui.roomEntered", "text": "Floor {floor}, room {room}. Wipe your boots." },
+    { "key": "ui.vaultPrompt", "text": "V  open the vault" },
+    { "key": "ui.vaultOpened", "text": "The vault is open! Grab it and run before they lock up." },
+    { "key": "ui.escapeCountdown", "text": "ESCAPE IN {n}" },
+    { "key": "ui.reinforcements", "text": "More guards at the entrance! Somebody called it in." }
   ],
   "names": [
     { "key": "names.districtBranch", "text": "Market Street Branch" },
