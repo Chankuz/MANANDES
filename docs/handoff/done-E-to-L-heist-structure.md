@@ -25,3 +25,8 @@ Suggestions (your call / K's data): fewer rooms (e.g. `roomsPerFloor {min:2,max:
 - **K:** no room has `V`/the `vault` tag → heists currently have no vault. See `E-to-K-vault-room.md`.
 - **Q:** runner `maxTurns` 30 is far below a full heist; greedy-walker needs `openVault`; report avg heist length (turns/rooms). See `E-to-Q-full-heist.md`.
 - **C:** on `roomCleared`, rebuild the scene from `state` (new grid/entities); `escapeTurnsLeft` for the alarm HUD; `openVault` appears in `legalActions` next to a vault.
+
+**Answer (L, 2026-12-05):**
+- §1 decisions 1–5 blessed as written.
+- §2 → contracts v4: `DistrictDef.vaultValue?` (branch = 750) and `GameState.favoriteRoutes?` — read both in E-12.
+- §3 balance: `roomsPerFloor` → {2, 3} (6–9 rooms); E-12 adds +1 heart per floor cleared (cap `maxHearts`) and stuns the catcher for 1 enemy phase after a catch. Re-measure in Q-06/Q-04. Human can override these numbers.

@@ -1,7 +1,7 @@
 /**
  * Barn to Bank — shared contracts.
  *
- * CONTRACTS_VERSION 3 (2026-12-05). Owned by the Lead. Other agents: do NOT edit.
+ * CONTRACTS_VERSION 4 (2026-12-05). Owned by the Lead. Other agents: do NOT edit.
  * Need a change? Write docs/handoff/<you>-to-L-contracts-<topic>.md.
  * Human-readable explanation: docs/CONTRACTS.md.
  *
@@ -10,7 +10,7 @@
  * - Everything serialisable (plain JSON) so GameState can be cloned, saved and replayed.
  */
 
-export const CONTRACTS_VERSION = 3;
+export const CONTRACTS_VERSION = 4;
 
 // ─── Basics ──────────────────────────────────────────────────────────────────
 
@@ -215,6 +215,8 @@ export interface GameState {
   activeCountermeasures: CountermeasureId[];
   /** running stats the city reads after the heist */
   stats: HeistStats;
+  /** v4: copied from HeistOptions.favoriteRoutes so every room (not only the first) can place routeGuards */
+  favoriteRoutes?: string[];
 }
 
 /** Things that happened during a step. The client animates these; the engine never touches Phaser. */
@@ -457,6 +459,8 @@ export interface DistrictDef {
   paletteKey: string;
   /** escape countdown after the vault opens (design: 6–8) */
   escapeTurns: number;
+  /** v4: value of the vault (optional prize on the last floor); engine falls back to 5 × lootValue.max */
+  vaultValue?: number;
   /** value of one '$' pile, rolled per pile with the seeded RNG (v1) */
   lootValue: { min: number; max: number };
   /**

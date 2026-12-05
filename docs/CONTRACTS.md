@@ -1,4 +1,4 @@
-# CONTRACTS — v3 (2026-12-05)
+# CONTRACTS — v4 (2026-12-05)
 
 Source of truth: `src/core/types.ts` (types) and `src/content/schema.ts` (runtime validation of content JSON). This page explains them. **Only the Lead edits these.** Need a change → `docs/handoff/<you>-to-L-contracts-<topic>.md`; the Lead bumps `CONTRACTS_VERSION` and notes it in `docs/LOG.md`.
 
@@ -54,3 +54,4 @@ For K and E to agree on. All 8 are now in `rules.json` (11 RuleDefs; see `docs/h
 - **v1 (2026-12-04)** — `DistrictDef.lootValue {min,max}` (each `$` rolled with the seeded RNG) and `DistrictDef.greedThresholds` (ascending; steps/turn = max(1, 3 − thresholds reached)); answers `E-to-L-contracts-loot`. `Entity.lifetime?` for temporary spawns (chickens, bees, decoys). Branch district: loot 80–150, thresholds [300, 600].
 - **v2 (2026-12-05)** — answers `E-to-L-contracts-favourite-route`: `HeistOptions.favoriteRoutes?: string[]` (format `"f<floor>r<room>:<left|middle|right>"`, same as `HeistStats.routeChoices`; Y derives it from `PlayerProfile.routeCounts`, C passes it in C-06). New tag `sensor` for motion-sensor tile effects (E switches from `sourceId`). Both additive.
 - **v3 (2026-12-05)** — `GameEvent` `tileEffectRemoved {pos, sourceId?}` (answers `E-to-L-contracts-tile-effect-removed`). Known `TileEffect.sourceId`s: `mudBucket` (slippery), `motionSensor` (tag `sensor`), `scent` (dog trail — client draws it faintly or not at all). Additive.
+- **v4 (2026-12-05)** — `DistrictDef.vaultValue?` (branch 750; engine fallback 5 × lootValue.max) and `GameState.favoriteRoutes?` (copied from HeistOptions so later rooms can place routeGuards). E-11 heist-structure decisions blessed (`done-E-to-L-heist-structure.md`). Balance: branch `roomsPerFloor` 5–7 → 2–3.
