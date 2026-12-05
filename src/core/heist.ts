@@ -76,10 +76,11 @@ export function newHeist(pack: ContentPack, opts: HeistOptions): GameState {
     heat: 0,
     escapeTurnsLeft: null,
     activeCountermeasures: [...opts.countermeasures],
+    ...(opts.favoriteRoutes ? { favoriteRoutes: [...opts.favoriteRoutes] } : {}),
     stats: emptyStats(),
   };
 
-  loadRoom(state, pack, rng, plan[0]![0]!, [], opts.favoriteRoutes);
+  loadRoom(state, pack, rng, plan[0]![0]!, []);
   state.rngState = rng.state();
   return state;
 }

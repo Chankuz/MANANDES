@@ -12,6 +12,7 @@
  * Enemies may share tiles with each other and with animals/loot; they never share the player's.
  */
 import { catchPlayer } from '../combat/catch';
+import { stun } from '../rules/effects';
 import type { StepCtx } from './ctx';
 import { enemyDefOf } from './defs';
 import { checkSight } from './detection';
@@ -21,7 +22,7 @@ import { enemyBlocker, pathFor } from './pathing';
 import { sightTiles } from './sight';
 import { pick } from './rng';
 import { DIRS, type ContentPack, type Dir, type EnemyDef, type Entity, type GameEvent, type GameState, type Intent, type Rng, type Vec2 } from './types';
-import { enterTile } from './terrain';
+import { enterTile, removeTileEffects } from './terrain';
 import { enemiesOf, hasStatus, isKnockedOut, playerEntity } from './world';
 
 function enemyDef(state: GameState, pack: ContentPack, e: Entity): EnemyDef {
@@ -249,6 +250,8 @@ function walk(ctx: StepCtx, e: Entity, path: Vec2[]): number {
   for (const to of path) {
     if (samePos(to, playerEntity(s).pos)) {
       catchPlayer(s, e, events);
+      // [E-12] balance: the catcher sits out the next enemy phase (no catch-chains against a wall)
+      if (s.phase !== 'lost') stun(ctx, e, 1);
       return steps;
     }
     steps++;
@@ -265,7 +268,7 @@ function walk(ctx: StepCtx, e: Entity, path: Vec2[]): number {
 /** Cleaner bot: mop the mud under it and haul away any heavy object next to it. */
 function clean(ctx: StepCtx, e: Entity): void {
   const { s, events } = ctx;
-  s.tileEffects = s.tileEffects.filter((t) => !(t.tags.includes('slippery') && samePos(t.pos, e.pos)));
+  removeTileEffects(s, (t) => t.tags.includes('slippery') && samePos(t.pos, e.pos), events);
   for (const o of Object.values(s.entities)) {
     if (o.kind === 'object' && o.tags.includes('heavy') && Math.abs(o.pos.x - e.pos.x) + Math.abs(o.pos.y - e.pos.y) === 1) {
       delete s.entities[o.id];

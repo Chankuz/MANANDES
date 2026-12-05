@@ -47,9 +47,23 @@ describe('catching', () => {
     expect(events.some((e) => e.kind === 'moved')).toBe(false);
   });
 
+  it('[E-12] the catcher is stunned for 1 enemy phase: no catch-chains against a wall', () => {
+    let s = step(newHeist(pocket, opts(1)), { kind: 'move', path: [{ x: 2, y: 1 }] }, pocket).state;
+    const g = guard(s);
+    const first = step(s, { kind: 'endTurn' }, pocket);
+    expect(first.events).toContainEqual({ kind: 'caught', byId: g.id, heartsLeft: 2 });
+    expect(first.events).toContainEqual({ kind: 'statusAdded', entityId: g.id, status: { kind: 'stunned', turnsLeft: 1 } });
+    expect(guard(first.state).intent).toEqual({ kind: 'wait' }); // announced: it sits out the next phase
+    const rest = step(first.state, { kind: 'endTurn' }, pocket);
+    expect(rest.events.some((e) => e.kind === 'caught')).toBe(false);
+    expect(rest.state.player.hearts).toBe(2);
+    s = step(rest.state, { kind: 'endTurn' }, pocket).state; // recovered: catches again
+    expect(s.player.hearts).toBe(1);
+  });
+
   it('0 hearts ⇒ phase lost, heistResult outcome caught, no further actions', () => {
     let s = step(newHeist(pocket, opts(1)), { kind: 'move', path: [{ x: 2, y: 1 }] }, pocket).state;
-    for (let i = 0; i < 2; i++) s = step(s, { kind: 'endTurn' }, pocket).state;
+    for (let i = 0; i < 4; i++) s = step(s, { kind: 'endTurn' }, pocket).state; // catch, rest, catch, rest
     expect(s.player.hearts).toBe(1);
     expect(heistResult(s)).toBeNull();
     const { state, events } = step(s, { kind: 'endTurn' }, pocket);
@@ -64,7 +78,7 @@ describe('catching', () => {
 
   it('graceMode gives 4 hearts, so the 3rd catch is not fatal', () => {
     let s = step(newHeist(pocket, opts(1, { graceMode: true })), { kind: 'move', path: [{ x: 2, y: 1 }] }, pocket).state;
-    for (let i = 0; i < 3; i++) s = step(s, { kind: 'endTurn' }, pocket).state;
+    for (let i = 0; i < 6; i++) s = step(s, { kind: 'endTurn' }, pocket).state; // 3 catches, 3 rests
     expect(s.player.hearts).toBe(1);
     expect(s.phase).toBe('player');
     s = step(s, { kind: 'endTurn' }, pocket).state;

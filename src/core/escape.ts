@@ -2,12 +2,13 @@
  * Heist structure (E-11): moving room to room, the vault, and the escape countdown.
  *
  * - Reaching '>' in a non-final room: 'roomCleared' {nextFloor, nextRoom}, then the next room of
- *   the plan is loaded (src/core/rooms.ts). The player keeps hearts, loot, loadout, heat and the
+ *   the plan is loaded (src/core/rooms.ts). Moving to a new floor restores 1 heart (max maxHearts).
+ *   The player keeps hearts, loot, loadout, heat and the
  *   rest of this turn's moves/action. The client should rebuild the scene from state on
  *   'roomCleared'; the new room's intents follow as 'intentChanged' events.
  * - Reaching '>' in the final room ends the heist: phase 'won' (escaped with what you carry).
  * - openVault (optional, the big prize): only next to a 'vault' tile, once. Adds the vault's value
- *   (VAULT_VALUE_FACTOR × district lootValue.max), heat +VAULT_HEAT, and starts the escape
+ *   (DistrictDef.vaultValue, v4; else VAULT_VALUE_FACTOR × district lootValue.max), heat +VAULT_HEAT, and starts the escape
  *   countdown (district.escapeTurns). Each enemy phase ticks it down; every REINFORCE_EVERY ticks,
  *   1 + floor(heat / 50) alert guards from the district's enemy pool arrive at the room's entry.
  *   Reaching 0 = the heist is lost.
@@ -42,6 +43,8 @@ export function reachExit(ctx: StepCtx): void {
     room = 0;
   }
   events.push({ kind: 'roomCleared', nextFloor: floor, nextRoom: room });
+  // [E-12] balance: clearing a floor restores one heart (capped)
+  if (floor !== s.floor) s.player.hearts = Math.min(s.player.maxHearts, s.player.hearts + 1);
   s.floor = floor;
   s.room = room;
   s.stats.roomsEntered += 1;
@@ -61,7 +64,7 @@ export function checkOpenVault(s: GameState): string | null {
 export function applyOpenVault(ctx: StepCtx): void {
   const { s, pack, events } = ctx;
   const district = pack.districts.find((d) => d.id === s.districtId)!;
-  const value = VAULT_VALUE_FACTOR * district.lootValue.max;
+  const value = district.vaultValue ?? VAULT_VALUE_FACTOR * district.lootValue.max;
   s.player.actionUsed = true;
   s.escapeTurnsLeft = district.escapeTurns;
   s.player.carriedValue += value;

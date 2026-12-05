@@ -162,3 +162,40 @@ describe('laserGate (cycle)', () => {
     expect(samePos(off.state.entities.player!.pos, { x: 4, y: 1 })).toBe(true);
   });
 });
+
+describe('[E-12] tileEffectRemoved (contracts v3)', () => {
+  it('when the cleaner mops mud', () => {
+    const rows = ['##########', '#P.......#', '#........#', '#......b.#', '##########'];
+    const pack = buildPack({ rows, legend: { b: { tile: 'floor', spawn: 'cleanerBot' } } });
+    let s = step(newHeist(pack, opts(1, { loadout: ['mudBucket'] })), { kind: 'useTool', slot: 0, target: { x: 3, y: 1 } }, pack).state;
+    s = step(s, move([1, 2], [1, 3]), pack).state;
+    const removed: GameEvent[] = [];
+    for (let i = 0; i < 10; i++) {
+      const r = step(s, end, pack);
+      removed.push(...r.events.filter((e) => e.kind === 'tileEffectRemoved'));
+      s = r.state;
+    }
+    expect(removed).toHaveLength(3);
+    for (const e of removed) expect(e).toMatchObject({ kind: 'tileEffectRemoved', sourceId: 'mudBucket' });
+  });
+
+  it('when an old scent tile ages out of the trail', () => {
+    const pack = kennel();
+    let s = step(newHeist(pack, opts(1)), move([2, 1], [3, 1], [4, 1]), pack).state;
+    s = step(s, end, pack).state;
+    const { events } = step(s, move([5, 1], [6, 1]), pack);
+    expect(events.filter((e) => e.kind === 'tileEffectRemoved')).toEqual([{ kind: 'tileEffectRemoved', pos: { x: 1, y: 1 }, sourceId: 'scent' }]);
+  });
+
+  it('when a timed tile effect expires (turnsLeft counts enemy phases)', () => {
+    const pack = buildPack({ rows: ['#######', '#P....#', '#######'] });
+    const s0 = newHeist(pack, opts(1));
+    s0.tileEffects.push({ pos: { x: 3, y: 1 }, tags: ['slippery'], turnsLeft: 2, sourceId: 'test' }); // test setup
+    const s1 = step(s0, end, pack);
+    expect(s1.state.tileEffects[0]!.turnsLeft).toBe(1);
+    expect(s1.events.some((e) => e.kind === 'tileEffectRemoved')).toBe(false);
+    const s2 = step(s1.state, end, pack);
+    expect(s2.state.tileEffects).toEqual([]);
+    expect(s2.events).toContainEqual({ kind: 'tileEffectRemoved', pos: { x: 3, y: 1 }, sourceId: 'test' });
+  });
+});
