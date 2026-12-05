@@ -270,7 +270,7 @@ describe('a full heist is playable end to end (real content)', () => {
     return { state: s, turns: s.stats.turns, rooms: s.stats.roomsEntered };
   }
 
-  /** Real rooms with every enemy spawn turned into floor: isolates the heist structure. */
+  /** Real rooms with every enemy spawn turned into floor (and no district boss): isolates the heist structure. */
   function noEnemiesPack(): ContentPack {
     const base = basePack();
     const enemyIds = new Set(base.enemies.map((e) => e.id));
@@ -279,7 +279,8 @@ describe('a full heist is playable end to end (real content)', () => {
       const rows = r.rows.map((row) => [...row].map((ch) => (enemyIds.has(legend[ch]?.spawn ?? '') ? '.' : ch)).join(''));
       return { ...r, rows };
     });
-    return validateContentPack({ ...base, rooms });
+    const districts = base.districts.map(({ bossId: _boss, ...d }) => d);
+    return validateContentPack({ ...base, rooms, districts });
   }
 
   it('structure: with enemies removed, every seed escapes through the whole room plan', () => {
