@@ -4,11 +4,26 @@
     "nameKey": "names.districtBranch",
     "tier": 0,
     "floors": 3,
-    "roomsPerFloor": { "min": 5, "max": 7 },
-    "enemyPool": [{ "enemyId": "mallGuard", "weight": 1 }],
+    "roomsPerFloor": {
+      "min": 2,
+      "max": 3
+    },
+    "enemyPool": [
+      {
+        "enemyId": "mallGuard",
+        "weight": 1
+      }
+    ],
     "paletteKey": "district1",
     "escapeTurns": 7,
-    "lootValue": { "min": 80, "max": 150 },
-    "greedThresholds": [300, 600]
+    "lootValue": {
+      "min": 80,
+      "max": 150
+    },
+    "greedThresholds": [
+      300,
+      600
+    ],
+    "vaultValue": 750
   }
 ]

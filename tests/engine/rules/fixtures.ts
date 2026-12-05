@@ -1,6 +1,6 @@
 import { validateContentPack } from '../../../src/content/schema';
 import type { ContentPack, EnemyDef, LegendEntry, RuleDef, ToolDef } from '../../../src/core/types';
-import { basePack } from '../helpers';
+import { basePack, singleRoomDistricts } from '../helpers';
 
 /** Real content pack with one start room and optional extra enemies/tools and replaced rules. */
 export function buildPack(opts: {
@@ -16,6 +16,7 @@ export function buildPack(opts: {
     enemies: [...base.enemies, ...(opts.enemies ?? [])],
     tools: [...base.tools, ...(opts.tools ?? [])],
     rules: opts.rules ?? base.rules,
+    districts: singleRoomDistricts(),
     rooms: [
       { id: 'ruleRoom', rows: opts.rows, legend: opts.legend, floors: [0], districts: ['branch'], tags: ['start'] },
     ],

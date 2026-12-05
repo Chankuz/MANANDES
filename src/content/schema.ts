@@ -186,6 +186,7 @@ export const DistrictDefSchema = z
     escapeTurns: z.int().positive(),
     lootValue: z.object({ min: z.int().positive(), max: z.int().positive() }).strict(),
     greedThresholds: z.array(z.int().positive()),
+    vaultValue: z.int().positive().optional(),
   })
   .strict();
 

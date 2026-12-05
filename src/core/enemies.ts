@@ -68,9 +68,10 @@ function patrolRoute(state: GameState, e: Entity, rng: Rng): { route: Vec2[]; in
   return { route, index: pick(rng, candidates) };
 }
 
-/** Called once by newHeist after entities are spawned. Draws from `rng` in entity order. */
-export function initEnemies(state: GameState, pack: ContentPack, rng: Rng): void {
+/** Called when a room is loaded (and for reinforcements: only `ids`). Draws from `rng` in entity order. */
+export function initEnemies(state: GameState, pack: ContentPack, rng: Rng, ids?: readonly string[]): void {
   for (const e of enemiesOf(state)) {
+    if (ids && !ids.includes(e.id)) continue;
     if (!PATROLLERS.has(enemyDef(state, pack, e).behaviour)) continue;
     const { route, index } = patrolRoute(state, e, rng);
     e.patrol = route;

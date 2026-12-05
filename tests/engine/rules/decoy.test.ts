@@ -111,8 +111,10 @@ describe('rule #1: animals + decoy (both orders)', () => {
     }
   });
 
-  it('does not fire on non-animals: a guard next to a planted scarecrow is not lured', () => {
-    const pack = buildPack({ rows: ['#######', '#P....#', '#..g..#', '#######'] });
+  it('does not fire on non-animals: a guard next to a planted scarecrow is not lured by rule #1', () => {
+    // sightless guard: the scarecrow's own sight effect (stare, E-09) plays no part here
+    const ear = enemyDef('testEar', { sightRange: 0 });
+    const pack = buildPack({ rows: ['#######', '#P....#', '#..e..#', '#######'], legend: { e: { tile: 'floor', spawn: 'testEar' } }, enemies: [ear] });
     const { state, events } = step(newHeist(pack, opts(3, loadout)), plant(2, 1), pack);
     expect(fired(events, 'decoyDrawsAnimals')).toEqual([]);
     expect(lure(guard(state))).toBeUndefined();
