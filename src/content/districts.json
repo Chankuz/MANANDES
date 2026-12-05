@@ -11,6 +11,14 @@
     "enemyPool": [
       {
         "enemyId": "mallGuard",
+        "weight": 3
+      },
+      {
+        "enemyId": "policeDog",
+        "weight": 1
+      },
+      {
+        "enemyId": "riotCop",
         "weight": 1
       }
     ],
