@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PLAYER_MOVES_PER_TURN, stepsPerTurn } from '../core';
+import { heistPlan, PLAYER_MOVES_PER_TURN, stepsPerTurn } from '../core';
 import type { ContentPack, GameState } from '../core/types';
 import { t } from './text';
 
@@ -16,6 +16,11 @@ export class Hud {
   private readonly heatGfx: Phaser.GameObjects.Graphics;
   private readonly heatX: number;
   private shownHeat = 0;
+  private readonly floorText: Phaser.GameObjects.Text;
+  private readonly escapeText: Phaser.GameObjects.Text;
+  private readonly promptText: Phaser.GameObjects.Text;
+  /** rooms per floor for the current heist (from the engine's plan), cached by seed */
+  private plan: { seed: number; rooms: number[] } | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -27,6 +32,12 @@ export class Hud {
     scene.add.text(this.heatX - 4, 6, t(pack, 'ui.heatLabel'), { ...FONT, color: '#ffb4a2' }).setOrigin(1, 0);
     this.heatGfx = scene.add.graphics();
     this.drawHeat(false);
+    this.floorText = scene.add.text(6, 17, '', { ...FONT, color: '#8ecae6' });
+    this.escapeText = scene.add.text(width - 6, 18, '', { ...FONT, color: '#ff4d6d', fontStyle: 'bold' }).setOrigin(1, 0);
+    this.promptText = scene.add
+      .text(width / 2, height - 58, '', { ...FONT, color: '#ffd166', backgroundColor: '#0b0b1a', padding: { x: 3, y: 2 } })
+      .setOrigin(0.5, 1)
+      .setVisible(false);
     scene.add
       .text(width / 2, height - 6, t(pack, 'ui.controlsHint'), { ...FONT, color: '#6c7393' })
       .setOrigin(0.5, 1);
@@ -40,13 +51,15 @@ export class Hud {
     const p = state.player;
     const district = this.pack.districts.find((d) => d.id === state.districtId);
     // Steps per turn from the engine's greed rule, for the load carried now (applies from next turn).
-    const maxMoves = district ? stepsPerTurn(district, p.carriedValue) : PLAYER_MOVES_PER_TURN;
+    const nextTurnSteps = district ? stepsPerTurn(district, p.carriedValue) : PLAYER_MOVES_PER_TURN;
+    // greed only cuts steps from the next turn on, so this turn may still have more left than that
+    const maxMoves = Math.max(nextTurnSteps, p.movesLeft);
     this.status.setText(
       t(this.pack, 'ui.hudStatus', {
         turn: state.turn,
         moves: p.movesLeft,
         maxMoves,
-        load: maxMoves < PLAYER_MOVES_PER_TURN ? t(this.pack, 'ui.heavyLoad') : '',
+        load: nextTurnSteps < PLAYER_MOVES_PER_TURN ? t(this.pack, 'ui.heavyLoad') : '',
         hearts: p.hearts,
         maxHearts: p.maxHearts,
         loot: p.carriedValue,
@@ -54,6 +67,27 @@ export class Hud {
       }),
     );
     if (state.heat !== this.shownHeat) this.setHeat(state.heat);
+
+    if (this.plan?.seed !== state.seed) {
+      this.plan = { seed: state.seed, rooms: heistPlan(this.pack, state.districtId, state.seed).map((f) => f.length) };
+    }
+    this.floorText.setText(
+      t(this.pack, 'ui.hudFloor', {
+        floor: state.floor + 1,
+        floors: this.plan.rooms.length,
+        room: state.room + 1,
+        rooms: this.plan.rooms[state.floor] ?? 1,
+      }),
+    );
+    const left = state.escapeTurnsLeft;
+    this.escapeText.setText(left === null ? '' : t(this.pack, 'ui.escapeCountdown', { n: left }));
+    this.escapeText.setColor(left !== null && left <= 2 ? '#ffffff' : '#ff4d6d');
+    this.escapeText.setBackgroundColor(left !== null && left <= 2 ? '#d00000' : '#0b0b1a');
+  }
+
+  /** A standing hint above the tool bar (e.g. "V open the vault"); null hides it. */
+  setPrompt(text: string | null): void {
+    this.promptText.setText(text ?? '').setVisible(text !== null);
   }
 
   /** Heat meter 0..100. `pulse` flashes the bar white for a moment (heat just rose). */

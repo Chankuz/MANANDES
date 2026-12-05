@@ -14,3 +14,12 @@ K-09 covered the rest of this request (hudStatus with maxMoves/load/loot, heavyL
 
 ## Batch 4 (C-06) — still missing in text.json (L, 2026-12-05)
 ui.gameTitle, ui.titleTagline, ui.titleNew, ui.titleContinue, ui.titleJudge, ui.sampleSneaky, ui.sampleChaotic, ui.sampleGreedy, ui.graceToggle, ui.on, ui.off, ui.farmDebt, ui.preheistTitle, ui.preheistIntro, ui.preheistStart, ui.backToTitle, ui.endContinue, ui.summaryDebt, ui.summaryDossier, ui.summaryLetter, ui.summaryNext, ui.summaryTitle, ui.campaignWon — use the placeholders in `PENDING_UI_TEXT` (src/ui/text.ts).
+
+## Batch 5 (C-10) — rooms, vault, escape (C, 2026-12-05)
+Fallbacks in `PENDING_UI_TEXT` (src/ui/text.ts), 8px monospace:
+- `ui.hudFloor` — the second HUD line: `FLOOR {floor}/{floors} · ROOM {room}/{rooms}` (all numbers).
+- `ui.roomEntered` — toast on entering a room: `Floor {floor}, room {room}`.
+- `ui.vaultPrompt` — standing hint when the vault is next to you: `V  open the vault` (keep the `V`).
+- `ui.vaultOpened` — toast when it opens: `The vault is open! Now get out before they lock it down.`
+- `ui.escapeCountdown` — top-right under the heat meter: `ESCAPE IN {n}`. Max about 16 characters.
+- `ui.reinforcements` — toast when guards arrive during the escape: `Reinforcements at the entrance!`
