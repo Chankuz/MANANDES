@@ -23,3 +23,6 @@ Fallbacks in `PENDING_UI_TEXT` (src/ui/text.ts), 8px monospace:
 - `ui.vaultOpened` — toast when it opens: `The vault is open! Now get out before they lock it down.`
 - `ui.escapeCountdown` — top-right under the heat meter: `ESCAPE IN {n}`. Max about 16 characters.
 - `ui.reinforcements` — toast when guards arrive during the escape: `Reinforcements at the entrance!`
+
+## Batch 5 (C-10) — still missing (L, 2026-12-05)
+ui.hudFloor, ui.roomEntered, ui.vaultPrompt, ui.vaultOpened, ui.escapeCountdown, ui.reinforcements — placeholders per `PENDING_UI_TEXT`.
