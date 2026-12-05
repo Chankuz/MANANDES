@@ -89,5 +89,17 @@
     "heatOnSpot": 20,
     "params": { "cycleOn": 2, "cycleOff": 2 },
     "spriteKey": "enemy-laser-gate"
+  },
+  {
+    "id": "auditor",
+    "nameKey": "names.auditor",
+    "tags": ["boss", "guard"],
+    "behaviour": "boss",
+    "sightRange": 3,
+    "hearingRange": 4,
+    "speed": 1,
+    "heatOnSpot": 15,
+    "params": { "stampCount": 2, "stampCooldown": 2, "stampTurns": 2 },
+    "spriteKey": "enemy-auditor"
   }
 ]

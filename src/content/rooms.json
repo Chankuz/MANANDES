@@ -194,7 +194,7 @@
     "rows": [
       "###################",
       "#$..........#..V..#",
-      "#..c........#.....>",
+      "#..c......A.#.....>",
       "#...........#.....#",
       "#....###....##.####",
       "P....#.....r......#",
@@ -204,7 +204,7 @@
       "#.................#",
       "###################"
     ],
-    "legend": { "r": { "tile": "floor", "spawn": "riotCop" } },
+    "legend": { "r": { "tile": "floor", "spawn": "riotCop" }, "A": { "tile": "floor", "spawn": "auditor" } },
     "floors": [2],
     "districts": ["branch"],
     "tags": ["vault"]
@@ -213,7 +213,7 @@
     "id": "vaultCorridor",
     "rows": [
       "#####################",
-      "#$.......#......#..$#",
+      "#$.......#...A..#..$#",
       "#........#..c...#.V.>",
       "#........L......#...#",
       "P........#....r.....#",
@@ -222,7 +222,7 @@
       "#...................#",
       "#####################"
     ],
-    "legend": { "r": { "tile": "floor", "spawn": "riotCop" }, "L": { "tile": "floor", "spawn": "laserGate" } },
+    "legend": { "r": { "tile": "floor", "spawn": "riotCop" }, "L": { "tile": "floor", "spawn": "laserGate" }, "A": { "tile": "floor", "spawn": "auditor" } },
     "floors": [2],
     "districts": ["branch"],
     "tags": ["vault"]

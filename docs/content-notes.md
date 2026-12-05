@@ -10,6 +10,7 @@ One line per content entry: what it is and what it counters. Owner: Content agen
 - `riotCop` — guard with a shield, slow (speed 1). Bees do nothing (rule #6); rake from behind or slide it on mud.
 - `cleanerBot` — cleans mud and removes hay bales; poor sight (2) but good hearing (5). Countered by a far noise lure (cow bell).
 - `laserGate` — on 2 turns / off 2 turns (`params.cycleOn`/`cycleOff`), +20 heat if crossed while on. Countered by timing.
+- `auditor` (boss, branch `bossId`) — tags `boss` + `guard` (chosen so rule #8 rake-from-behind and noise lures work, per the design: lure / mud-slide / rake from behind). Speed 1, sight 3, stamps 2 tiles (`stampCount`) every 2 phases (`stampCooldown`), blocked for 2 turns (`stampTurns`). Spawns as `A` on the approach to both vault chambers (mainVault (10,2), vaultCorridor (13,1)); inside the chamber it broke the cautious-bot regression floor. Countered by mud + rake, or opening the vault while it's stuck.
 - `chickens` — 3 wandering noisy chickens. Draw guards (rule `noiseDrawsGuards`); dogs chase them.
 - `scarecrow` — placed decoy (range 2, 2 uses); enemies that see it go to it for 3 turns (`params.turns`). Counters guards blocking a route and counter clerks; animals rush it (core rule #1, not yet in rules.json).
 - `beehive` — thrown up to 4 tiles; bees chase the nearest enemy 3 turns and stun 1. Counters guards, clerks, dogs; useless vs `riotCop`/`patrolDrone` (rule #6). Bees also swarm a scarecrow (rule #1).
@@ -57,3 +58,4 @@ Counts: headlines 31, dossier 24, barks 42, bankLetters 6. A line with no `when`
 - `barks` — `heistStart`, `spotted`, `caught`, `lootTaken`, `greedy`, `toolUsed:<toolId>` (all 7 tools), `takedown`, `rakeFail`, `lowHeart`, `escaped`, `lost`.
 - `bankLetters` — `foreclosure` letter has no tag (the intro); `debtUpdate` (`{debt}`), `paymentReceived` (`{paid}`), `debtHalf`, `countermeasureAdded`, `debtCleared`. Placeholders use `{name}`, filled by `t(pack, key, vars)`.
 - Vault room rule: the exit must be ≤ ~4 steps from the vault. With the vault's 750 carried, greed leaves 1 step/turn, and the countdown is 7 turns (`tests/engine/heist.test.ts` enforces that every seed escapes once enemies are removed). Put the danger on the way in, not on the way out.
+- `barks` boss tags (K-13): `boss` (intro), `stamped`, `auditorDown` — spoken by the Auditor, not the farmer.

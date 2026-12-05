@@ -57,6 +57,7 @@
     { "key": "names.riotCop", "text": "Riot Cop" },
     { "key": "names.cleanerBot", "text": "Cleaner Bot" },
     { "key": "names.laserGate", "text": "Laser Gate" },
+    { "key": "names.auditor", "text": "The Auditor" },
     { "key": "names.chickens", "text": "Chickens" },
     { "key": "names.scarecrow", "text": "Scarecrow" },
     { "key": "names.beehive", "text": "Beehive" },
@@ -172,7 +173,10 @@
     { "key": "barks.escaped3", "text": "Barn one, bank nothing.", "when": ["escaped"] },
     { "key": "barks.lost1", "text": "Tomorrow's another field.", "when": ["lost"] },
     { "key": "barks.lost2", "text": "The bank won the round. Rounds aren't the season.", "when": ["lost"] },
-    { "key": "barks.lost3", "text": "Should've brought more chickens.", "when": ["lost"] }
+    { "key": "barks.lost3", "text": "Should've brought more chickens.", "when": ["lost"] },
+    { "key": "barks.auditorIntro", "text": "Your account has been flagged for review. Please hold still.", "when": ["boss"] },
+    { "key": "barks.auditorStamp", "text": "DENIED. And that tile. And that one.", "when": ["stamped"] },
+    { "key": "barks.auditorDown", "text": "This... will be noted... in triplicate.", "when": ["auditorDown"] }
   ],
   "bankLetters": [
     { "key": "bankLetters.foreclosure", "text": "Dear Valued Customer, your farm now belongs to us. Kind regards, The Bank." },
